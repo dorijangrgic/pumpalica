@@ -15,7 +15,7 @@ dotnet run --project src/Pumpalica.Api     # u Developmentu sam primijeni EF mig
 
 API sluša na `http://localhost:5110`. Dokumentacija endpointa (Scalar) je na `/scalar`, OpenAPI na `/openapi/v1.json`.
 
-Mailovi, push obavijesti i video storage su za sada stubovi: mailovi i push poruke ispisuju se u log (s linkovima za potvrdu e-maila, reset lozinke i pozivnice), a upload linkovi su lažni i svaki video se smatra uploadanim.
+Mailovi idu preko Azure Communication Services (`Infrastructure/Email`) kad je postavljen `Email:ConnectionString`; bez njega se samo ispisuju u log, s linkovima za potvrdu e-maila, reset lozinke i pozivnice. Push obavijesti i video storage su za sada stubovi: push poruke ispisuju se u log, a upload linkovi su lažni i svaki video se smatra uploadanim.
 
 Nova migracija:
 
@@ -38,7 +38,7 @@ api/
     │       ├── *Endpoints.cs, *Contracts.cs, *Validators.cs, *Errors.cs
     │       └── *Service.cs, I*Repository.cs, *Repository.cs
     ├── Common/            # ProblemDetails mapiranje, exception handler, validacijski filter, JSON vrijeme, apstrakcije
-    └── Infrastructure/    # DbContext, EF konfiguracije, migracije, PBKDF2, JWT, stubovi
+    └── Infrastructure/    # DbContext, EF konfiguracije, migracije, PBKDF2, JWT, e-mail, stubovi
 ```
 
 Tok poziva je uvijek endpoint → servis → repozitorij → DbContext. Servisi i repozitoriji vraćaju `Result`/`Result<T>` umjesto bacanja iznimki. Neuhvaćene iznimke hvata jedan `GlobalExceptionHandler` i vraća 500 ProblemDetails.
@@ -104,7 +104,6 @@ Sva pravila su u sekciji `GameRules` u `appsettings.json` (bodovi, bonusi, rok z
 
 ## Što slijedi
 
-1. Slanje mailova (Azure Communication Services).
-2. Web Push obavijesti (VAPID) i jutarnji/večernji podsjetnici.
-3. Upload i dohvat videa preko Azure Bloba i SAS URI-ja.
-4. AI provjera videa na serveru (Azure Function, Blob trigger).
+1. Web Push obavijesti (VAPID) i jutarnji/večernji podsjetnici.
+2. Upload i dohvat videa preko Azure Bloba i SAS URI-ja.
+3. AI provjera videa na serveru (Azure Function, Blob trigger).

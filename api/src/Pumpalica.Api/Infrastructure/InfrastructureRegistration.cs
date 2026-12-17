@@ -1,5 +1,7 @@
+using Azure.Communication.Email;
 using Microsoft.EntityFrameworkCore;
 using Pumpalica.Api.Common.Abstractions;
+using Pumpalica.Api.Infrastructure.Email;
 using Pumpalica.Api.Infrastructure.Persistence;
 using Pumpalica.Api.Infrastructure.Security;
 using Pumpalica.Api.Infrastructure.Stubs;
@@ -26,11 +28,31 @@ public static class InfrastructureRegistration
         services.AddSingleton<ISecureTokenGenerator, SecureTokenGenerator>();
         services.AddSingleton<IAccessTokenProvider, JwtAccessTokenProvider>();
 
-        // E-mail, push and video storage are stubs for now; real implementations come next.
-        services.AddSingleton<IEmailSender, LoggingEmailSender>();
+        services.AddEmail(configuration);
+
+        // Push and video storage are stubs for now; real implementations come next.
         services.AddSingleton<INotificationPublisher, LoggingNotificationPublisher>();
         services.AddSingleton<IVideoStorage, FakeVideoStorage>();
 
         return services;
+    }
+
+    private static void AddEmail(this IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(EmailOptions.SectionName);
+        var email = section.Get<EmailOptions>() ?? new EmailOptions();
+        if (!email.IsConfigured)
+        {
+            // Local development: no Azure resource needed, e-mails (with their links) go to the log.
+            services.AddSingleton<IEmailSender, LoggingEmailSender>();
+            return;
+        }
+
+        services.AddOptions<EmailOptions>()
+            .Bind(section)
+            .Validate(o => o.SenderAddress.Contains('@'), "Email:SenderAddress must be set when Email:ConnectionString is set.")
+            .ValidateOnStart();
+        services.AddSingleton(new EmailClient(email.ConnectionString));
+        services.AddSingleton<IEmailSender, AzureEmailSender>();
     }
 }

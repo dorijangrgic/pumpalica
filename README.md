@@ -371,7 +371,7 @@ npm install
 npm start
 ```
 
-Web dev server prosljeđuje `/api` na API, pa CORS lokalno nije potreban. Mailovi su zasad stub: linkovi za potvrdu e-maila, pozivnicu i novu lozinku ispisuju se u log API-ja, odakle ih otvoriš u pregledniku. Detalji su u [api/README.md](api/README.md) i [web/README.md](web/README.md).
+Web dev server prosljeđuje `/api` na API, pa CORS lokalno nije potreban. Dok je `Email:ConnectionString` prazan, mailovi se ne šalju nego se ispisuju u log API-ja (s linkovima za potvrdu e-maila, pozivnicu i novu lozinku), odakle ih otvoriš u pregledniku. Za pravo slanje s lokalnog računala upiši `Email:ConnectionString` i `Email:SenderAddress` u `appsettings.Development.json`. Detalji su u [api/README.md](api/README.md) i [web/README.md](web/README.md).
 
 ## Struktura repozitorija
 
@@ -424,15 +424,16 @@ Postavljaju se u *Settings → Secrets and variables → Actions* (repository se
 | `EMAIL_SENDER_ADDRESS` | Adresa pošiljatelja | `DoNotReply@tvojadomena.hr` |
 | `VAPID_PUBLIC_KEY` | Javni VAPID ključ za Web Push (kasnije) | |
 
-Storage, e-mail i VAPID mogu ostati prazni dok se ti dijelovi ne spoje u kodu (sada su stubovi): pipeline ih već prosljeđuje kao `Storage__*` i `Email__*` postavke.
+Storage i VAPID mogu ostati prazni dok se ti dijelovi ne spoje u kodu (sada su stubovi). E-mail radi: ako su `EMAIL_*` tajne prazne, API ne šalje mailove nego ih samo zapisuje u log.
 
 ### Jednokratno postavljanje u Azureu
 
 1. **Web App za API:** Linux, runtime .NET 10. Za `WeekLifecycleWorker` treba *Always On* (plan B1 ili jači); na besplatnom F1 aplikacija zaspi kad nema prometa pa pozadinski posao stoji.
 2. **Azure SQL:** u *Networking* uključi *Allow Azure services and resources to access this server* (da Web App dođe do baze).
 3. **Static Web App:** kod stvaranja za *Deployment source* odaberi *Other* (da Azure ne doda svoj workflow), pa kopiraj deployment token. Vlastitu domenu dodaš u *Custom domains* i CNAME zapisom u Cloudflareu (proxy isključen, sivi oblak).
-4. **Storage account** s privatnim containerom `videos`, i **Communication Services** s Email servisom i verificiranom domenom (TXT, SPF i DKIM zapisi u Cloudflareu).
-5. **Prijava GitHuba u Azure (OIDC):**
+4. **Storage account** s privatnim containerom `videos`.
+5. **E-mail:** Communication Services s verificiranom domenom, vidi [Slanje e-maila](#slanje-e-maila-azure-communication-services).
+6. **Prijava GitHuba u Azure (OIDC):**
 
 ```bash
 RG=rg-pumpalica
@@ -455,6 +456,29 @@ echo "AZURE_SUBSCRIPTION_ID=$SUB"
 GitHub za ovaj repozitorij u OIDC tokenu šalje subject s nepromjenjivim ID-jevima (`vlasnik@id/repo@id`), pa federated credential mora imati točno taj subject. Ako se ne poklapa, Azure javlja `AADSTS700213` i u poruci ispiše subject koji očekuje.
 
 Uloga *Contributor* na resource groupi dovoljna je za postavke Web Appa, deploy i privremeno firewall pravilo na SQL serveru (SQL server mora biti u istoj resource groupi).
+
+### Slanje e-maila (Azure Communication Services)
+
+API šalje mailove (potvrda e-maila, nova lozinka, pozivnica u grupu) preko Azure Communication Services Email, s vlastite domene. Preporuka je poddomena `mail.tvojadomena.hr`: tako SPF zapis ne smeta mailu koji već koristiš na glavnoj domeni.
+
+1. **Email Communication Services:** u resource groupi napravi resurs *Email Communication Services* (npr. `pumpalica-email`, *Data location* Europe).
+2. **Domena:** u njemu *Provision domains* → *Add domain* → *Custom domain*, upiši `mail.tvojadomena.hr`. Portal pokaže TXT zapis za verifikaciju.
+3. **Cloudflare DNS** (*DNS* → *Records* → *Add record*; u polje *Name* ide samo dio ispred glavne domene, Cloudflare doda ostatak):
+
+| Tip | Name | Sadržaj | Napomena |
+|---|---|---|---|
+| TXT | `mail` | `ms-domain-verification=…` (iz portala) | verifikacija domene |
+| TXT | `mail` | `v=spf1 include:spf.protection.outlook.com -all` | SPF |
+| CNAME | `selector1-azurecomm-prod-net._domainkey.mail` | vrijednost iz portala | DKIM, *Proxy status: DNS only* |
+| CNAME | `selector2-azurecomm-prod-net._domainkey.mail` | vrijednost iz portala | DKIM2, *Proxy status: DNS only* |
+| TXT | `_dmarc.mail` | `v=DMARC1; p=none;` | DMARC, nije obavezan ali pomaže da mail ne završi u spamu |
+
+   Nakon svakog zapisa u portalu klikni *Verify* (TXT prvi, onda SPF, DKIM i DKIM2). Propagacija obično traje par minuta.
+4. **Pošiljatelj:** domena odmah ima adresu `DoNotReply@mail.tvojadomena.hr`. U *MailFrom addresses* joj promijeni *Display name* u `Pumpalica`.
+5. **Communication Services:** napravi resurs *Communication Services* (npr. `pumpalica-acs`, isti *Data location*), pa u njemu *Email* → *Domains* → *Connect domain* i odaberi gornju domenu.
+6. **Tajne u GitHubu:** `EMAIL_CONNECTION_STRING` = *Communication Services* → *Keys* → *Primary connection string*; `EMAIL_SENDER_ADDRESS` = `DoNotReply@mail.tvojadomena.hr`. Zatim ponovno pokreni deploy API-ja.
+
+Mail se šalje tako da ga ACS samo preuzme u red (`WaitUntil.Started`), pa zahtjev ne čeka isporuku. Ako slanje ne uspije, greška ide u log, a zahtjev svejedno prolazi: svaki mail se može ponovno zatražiti (ponovno slanje potvrde, zaboravljena lozinka, nova pozivnica). Cijena je oko 0,00025 USD po mailu, pa je za grupu prijatelja praktički besplatno.
 
 ## Tehnološki stack
 
