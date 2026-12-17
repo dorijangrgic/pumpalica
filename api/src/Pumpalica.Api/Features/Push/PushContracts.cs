@@ -9,6 +9,8 @@ public sealed record SubscribeRequest(string Endpoint, PushKeys Keys);
 
 public sealed record UnsubscribeRequest(string Endpoint);
 
+public sealed record TestPushResponse(int Devices, int Sent, int Removed, IReadOnlyList<string> Errors);
+
 
 public sealed class SubscribeRequestValidator : AbstractValidator<SubscribeRequest>
 {

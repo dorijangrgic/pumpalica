@@ -15,5 +15,11 @@ public static class PushEndpoints
         group.MapPost("/remove", async (UnsubscribeRequest request, HttpContext http, IPushSubscriptionService service, CancellationToken ct) =>
                 (await service.UnsubscribeAsync(http.User.GetUserId(), request, ct)).ToHttpResult())
             .Validate<UnsubscribeRequest>();
+
+        // Sends a test push to all of my devices right away and returns what the push services answered.
+        app.MapPost("/api/push/test", async (HttpContext http, IPushSubscriptionService service, CancellationToken ct) =>
+                (await service.SendTestAsync(http.User.GetUserId(), ct)).ToHttpResult())
+            .WithTags("Push")
+            .RequireAuthorization();
     }
 }

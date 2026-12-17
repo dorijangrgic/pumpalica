@@ -257,3 +257,11 @@ export interface ProblemDetails {
   code?: string;
   errors?: Record<string, string[]>;
 }
+
+/** What the push services answered to a test push (one entry per device). */
+export interface TestPushResponse {
+  devices: number;
+  sent: number;
+  removed: number;
+  errors: string[];
+}

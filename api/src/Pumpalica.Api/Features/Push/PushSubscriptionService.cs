@@ -8,11 +8,13 @@ public interface IPushSubscriptionService
 {
     Task<Result> SubscribeAsync(int userId, SubscribeRequest request, CancellationToken cancellationToken);
     Task<Result> UnsubscribeAsync(int userId, UnsubscribeRequest request, CancellationToken cancellationToken);
+    Task<Result<TestPushResponse>> SendTestAsync(int userId, CancellationToken cancellationToken);
 }
 
 internal sealed class PushSubscriptionService(
     IPushSubscriptionRepository repository,
     IUnitOfWork unitOfWork,
+    IPushSender pushSender,
     TimeProvider timeProvider) : IPushSubscriptionService
 {
     public async Task<Result> SubscribeAsync(int userId, SubscribeRequest request, CancellationToken cancellationToken)
@@ -47,4 +49,21 @@ internal sealed class PushSubscriptionService(
 
         return Result.Success();
     }
+
+    public async Task<Result<TestPushResponse>> SendTestAsync(int userId, CancellationToken cancellationToken)
+    {
+        if (!pushSender.IsConfigured)
+        {
+            return PushErrors.NotConfigured;
+        }
+
+        var report = await pushSender.SendNowAsync([userId], Common.Notifications.Test(), cancellationToken);
+        return new TestPushResponse(report.Subscriptions, report.Sent, report.Removed, report.Errors);
+    }
+}
+
+public static class PushErrors
+{
+    public static readonly Error NotConfigured =
+        Error.Conflict("push.not_configured", "Server nema VAPID ključeve, pa ne šalje obavijesti.");
 }

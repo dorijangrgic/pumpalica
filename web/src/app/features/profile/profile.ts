@@ -119,6 +119,19 @@ import { Icon } from '../../shared/icon';
               </button>
             }
           </div>
+          @if (push.state() === 'on') {
+            <button
+              type="button"
+              class="mt-3 text-[13px] font-semibold text-brand"
+              [disabled]="pushBusy()"
+              (click)="testPush()"
+            >
+              Pošalji probnu obavijest
+            </button>
+            @if (pushTest()) {
+              <p class="mt-2 text-[13px] text-muted" role="status">{{ pushTest() }}</p>
+            }
+          }
           @if (push.state() === 'install-first') {
             <p class="mt-3 text-[13px] text-muted">
               Na iPhoneu obavijesti stižu samo iz aplikacije na početnom zaslonu: u Safariju dodirni
@@ -158,6 +171,7 @@ export class Profile implements OnInit {
   protected readonly resent = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly pushBusy = signal(false);
+  protected readonly pushTest = signal<string | null>(null);
 
   ngOnInit(): void {
     void this.push.refreshState();
@@ -214,6 +228,32 @@ export class Profile implements OnInit {
     } catch (e) {
       await this.push.refreshState();
       this.error.set(errorMessage(e, 'Obavijesti nisu uključene. Provjeri dozvole u pregledniku.'));
+    } finally {
+      this.pushBusy.set(false);
+    }
+  }
+
+  /** Sends a test push to all my devices and shows what the push services answered. */
+  protected async testPush(): Promise<void> {
+    this.pushBusy.set(true);
+    this.pushTest.set(null);
+    try {
+      // Re-sends this device's subscription first, in case the server lost or moved it.
+      await this.push.sync();
+      const r = await this.api.testPush();
+      if (r.devices === 0) {
+        this.pushTest.set(
+          'Server nema nijednu tvoju pretplatu. Isključi pa ponovno uključi obavijesti.',
+        );
+      } else if (r.errors.length === 0) {
+        this.pushTest.set(
+          `Poslano na ${r.sent} ${r.sent === 1 ? 'uređaj' : 'uređaja'}. Obavijest bi trebala stići za par sekundi.`,
+        );
+      } else {
+        this.pushTest.set(`Poslano: ${r.sent}/${r.devices}. Greške: ${r.errors.join('; ')}`);
+      }
+    } catch (e) {
+      this.pushTest.set(errorMessage(e, 'Probna obavijest nije poslana.'));
     } finally {
       this.pushBusy.set(false);
     }

@@ -40,6 +40,9 @@ public static class Notifications
             Url($"tjedan/{weekId}/rezultati", groupId),
             $"week-{weekId}");
 
+    public static PushMessage Test() =>
+        new("Pumpalica 🔔", "Obavijesti rade na ovom uređaju.", "/profil", "test");
+
     /// <summary>
     /// Link to a screen of the PWA (Croatian routes); <c>grupa</c> makes the app switch to that group first.
     /// </summary>
