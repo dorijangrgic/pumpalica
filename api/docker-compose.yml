@@ -1,0 +1,15 @@
+# Lokalni SQL Server za razvoj: docker compose up -d
+services:
+  sql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: pumpalica-sql
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "Pumpalica_Dev_123!"
+    ports:
+      - "1433:1433"
+    volumes:
+      - pumpalica-sql-data:/var/opt/mssql
+
+volumes:
+  pumpalica-sql-data:

@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Pumpalica.Api/Pumpalica.Api.csproj" />
+    <Project Path="src/Pumpalica.Application/Pumpalica.Application.csproj" />
+    <Project Path="src/Pumpalica.Domain/Pumpalica.Domain.csproj" />
+    <Project Path="src/Pumpalica.Infrastructure/Pumpalica.Infrastructure.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,18 @@
+using Pumpalica.Domain.Enums;
+
+namespace Pumpalica.Domain.Entities;
+
+/// <summary>One-time token sent by e-mail (e-mail confirmation, password reset). Only its hash is stored.</summary>
+public class UserToken
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public User User { get; set; } = null!;
+    public UserTokenPurpose Purpose { get; set; }
+    public string TokenHash { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
+    public DateTime ExpiresAt { get; set; }
+    public DateTime? UsedAt { get; set; }
+
+    public bool IsUsable(DateTime utcNow) => UsedAt is null && ExpiresAt > utcNow;
+}
