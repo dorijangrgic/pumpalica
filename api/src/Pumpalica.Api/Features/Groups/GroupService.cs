@@ -17,12 +17,14 @@ public interface IGroupService
     Task<Result<GroupDetailsResponse>> UpdateAsync(int userId, int groupId, UpdateGroupRequest request, CancellationToken cancellationToken);
     Task<Result<GroupDetailsResponse>> AddMembersAsync(int userId, int groupId, AddMembersRequest request, CancellationToken cancellationToken);
     Task<Result> RemoveMemberAsync(int userId, int groupId, int memberUserId, CancellationToken cancellationToken);
+    Task<Result> DeleteAsync(int userId, int groupId, CancellationToken cancellationToken);
 }
 
 internal sealed class GroupService(
     IGroupRepository repository,
     IInvitationService invitations,
     INotificationPublisher notifications,
+    IVideoStorage videoStorage,
     IUnitOfWork unitOfWork,
     IOptions<GameRules> gameRules,
     ILogger<GroupService> logger,
@@ -179,6 +181,51 @@ internal sealed class GroupService(
         member.LeftAt = UtcNow;
         PromoteNewAdminIfNeeded(group);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Deletes the group with everything in it (weeks, videos, votes, points, invitations). Admin only; the other
+    /// members get a push. Videos are removed from storage after the database, and a failure there is only logged.
+    /// </summary>
+    public async Task<Result> DeleteAsync(int userId, int groupId, CancellationToken cancellationToken)
+    {
+        var groupResult = await GetGroupForMemberAsync(userId, groupId, cancellationToken);
+        if (groupResult.IsFailure)
+        {
+            return groupResult.Error;
+        }
+
+        var group = groupResult.Value;
+        if (!IsAdmin(group, userId))
+        {
+            return GroupErrors.AdminOnly;
+        }
+
+        var deletedBy = group.Members.Single(m => m.UserId == userId).User.Username;
+        var otherMembers = group.Members.Where(m => m.IsActive && m.UserId != userId).Select(m => m.UserId).ToList();
+        var videoIds = await repository.GetVideoIdsAsync(groupId, cancellationToken);
+
+        await repository.RemoveAsync(group, cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        foreach (var videoId in videoIds)
+        {
+            try
+            {
+                await videoStorage.DeleteAsync(videoId, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Video {VideoId} of deleted group {GroupId} was not removed", videoId, groupId);
+            }
+        }
+
+        if (otherMembers.Count > 0)
+        {
+            await notifications.PublishAsync(otherMembers, Notifications.GroupDeleted(groupId, group.Name, deletedBy), cancellationToken);
+        }
+
         return Result.Success();
     }
 

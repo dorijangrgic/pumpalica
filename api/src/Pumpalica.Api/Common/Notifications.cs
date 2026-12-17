@@ -11,6 +11,9 @@ public static class Notifications
     public static PushMessage AddedToGroup(int groupId, string groupName, string addedBy) =>
         new("Nova grupa", $"{addedBy} te dodao/la u grupu {groupName}.", Url("grupa", groupId), $"group-{groupId}-added");
 
+    public static PushMessage GroupDeleted(int groupId, string groupName, string deletedBy) =>
+        new("Grupa obrisana", $"{deletedBy} je obrisao/la grupu {groupName}.", "/danas", $"group-{groupId}-deleted");
+
     public static PushMessage WeekScheduled(int groupId, int weekId, string author, DateOnly start) =>
         new("Novi tjedan", $"Plan za tjedan od {start:d.M.} je objavljen (autor: {author}). Pogledaj ga.", Url("danas", groupId), $"week-{weekId}");
 

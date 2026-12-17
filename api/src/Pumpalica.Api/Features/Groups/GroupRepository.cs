@@ -32,5 +32,26 @@ internal sealed class GroupRepository(PumpalicaDbContext db) : IGroupRepository
     public async Task<IReadOnlyList<User>> GetUsersByUsernamesAsync(IReadOnlyCollection<string> usernames, CancellationToken cancellationToken = default) =>
         await db.Set<User>().AsTracking().Where(u => usernames.Contains(u.Username)).ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Guid>> GetVideoIdsAsync(int groupId, CancellationToken cancellationToken = default)
+    {
+        var videos = await db.Set<Submission>()
+            .Where(s => s.Challenge.Week.GroupId == groupId)
+            .Select(s => new { s.VideoId, s.PendingVideoId })
+            .ToListAsync(cancellationToken);
+
+        return videos
+            .SelectMany(v => new[] { v.VideoId, v.PendingVideoId })
+            .OfType<Guid>()
+            .Distinct()
+            .ToList();
+    }
+
     public void Add(Group group) => db.Set<Group>().Add(group);
+
+    public async Task RemoveAsync(Group group, CancellationToken cancellationToken = default)
+    {
+        var points = await db.Set<Point>().AsTracking().Where(p => p.GroupId == group.Id).ToListAsync(cancellationToken);
+        db.Set<Point>().RemoveRange(points);
+        db.Set<Group>().Remove(group);
+    }
 }

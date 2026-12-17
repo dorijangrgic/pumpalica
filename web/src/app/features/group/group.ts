@@ -155,6 +155,42 @@ import { Spinner } from '../../shared/spinner';
           <p class="error-box mt-4" role="alert">{{ error() }}</p>
         }
 
+        @if (g.myRole === 'Admin') {
+          <h2 class="mt-8 text-lg font-bold tracking-[-0.02em]">Postavke grupe</h2>
+          <form class="mt-2 flex flex-col gap-2.5" (ngSubmit)="rename(g)">
+            <label class="field"
+              >Ime grupe
+              <input
+                class="input"
+                type="text"
+                name="groupName"
+                maxlength="60"
+                autocomplete="off"
+                required
+                [(ngModel)]="groupName"
+              />
+            </label>
+            <button
+              type="submit"
+              class="btn-outline"
+              [disabled]="saving() || !groupName.trim() || groupName.trim() === g.name"
+            >
+              <app-icon name="pencil" [size]="18" /> Spremi ime
+            </button>
+            @if (renameNote()) {
+              <p class="text-sm font-medium text-pass" role="status">{{ renameNote() }}</p>
+            }
+          </form>
+          <button
+            type="button"
+            class="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-fail/40 py-3 text-sm font-semibold text-fail hover:bg-fail-soft"
+            [disabled]="saving()"
+            (click)="deleteGroup(g)"
+          >
+            <app-icon name="trash" [size]="18" /> Obriši grupu
+          </button>
+        }
+
         <button
           type="button"
           class="mt-8 w-full py-3 text-sm font-semibold text-fail"
@@ -182,7 +218,10 @@ export class Group {
   protected readonly invitations = signal<Invitation[]>([]);
   protected readonly inviting = signal(false);
   protected readonly inviteNote = signal<string | null>(null);
+  protected readonly saving = signal(false);
+  protected readonly renameNote = signal<string | null>(null);
   protected inviteEmail = '';
+  protected groupName = '';
 
   private readonly tz = computed(() => this.groups.current()?.timeZone ?? this.auth.timeZone());
 
@@ -257,6 +296,48 @@ export class Group {
     }
   }
 
+  protected async rename(g: GroupDetails): Promise<void> {
+    const name = this.groupName.trim();
+    if (!name || name === g.name) {
+      return;
+    }
+    this.saving.set(true);
+    this.error.set(null);
+    this.renameNote.set(null);
+    try {
+      const updated = await this.api.updateGroup(g.id, { name });
+      this.details.set(updated);
+      this.groupName = updated.name;
+      this.renameNote.set('Ime grupe je spremljeno.');
+      await this.groups.reload();
+    } catch (e) {
+      this.error.set(errorMessage(e));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  protected async deleteGroup(g: GroupDetails): Promise<void> {
+    if (
+      !confirm(
+        `Obrisati grupu ${g.name}? Brišu se svi tjedni, videi, glasovi i bodovi grupe. Ovo se ne može vratiti.`,
+      )
+    ) {
+      return;
+    }
+    this.saving.set(true);
+    this.error.set(null);
+    try {
+      await this.api.deleteGroup(g.id);
+      await this.groups.reload();
+      await this.router.navigateByUrl(this.groups.current() ? '/danas' : '/dobrodosli');
+    } catch (e) {
+      this.error.set(errorMessage(e));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
   protected async leave(g: GroupDetails): Promise<void> {
     if (
       !confirm(`Napustiti grupu ${g.name}? Bodovi ostaju zapisani, ali više nećeš vidjeti izazove.`)
@@ -283,6 +364,8 @@ export class Group {
       ]);
       const active = weeks.find((w) => w.status === 'Active');
       this.details.set(details);
+      this.groupName = details.name;
+      this.renameNote.set(null);
       this.invitations.set(invitations);
       this.activeWeek.set(active ? await this.api.getWeek(active.id) : null);
       this.upcoming.set(

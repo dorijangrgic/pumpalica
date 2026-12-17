@@ -47,6 +47,8 @@ export class ApiService {
     this.post<GroupDetails>(`/groups/${groupId}/members`, { usernames });
   updateGroup = (groupId: number, body: { name?: string; timeZone?: string }) =>
     this.send<GroupDetails>(this.http.patch<GroupDetails>(this.url(`/groups/${groupId}`), body));
+  deleteGroup = (groupId: number) =>
+    this.send(this.http.delete<void>(this.url(`/groups/${groupId}`)));
   removeMember = (groupId: number, userId: number) =>
     this.send(this.http.delete<void>(this.url(`/groups/${groupId}/members/${userId}`)));
 
