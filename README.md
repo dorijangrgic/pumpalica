@@ -37,7 +37,7 @@ Aplikacija je namijenjena manjoj grupi prijatelja, pa je cilj da bude jednostavn
 | Glas za tuđi video | +1 po glasu, najviše 5 tjedno |
 | Pad ili propušten dan | 0 |
 
-Maksimum po tjednu je 7 × 12 + 15 + 5 = **104 boda**. Svaki bod je zapis s datumom u tablici `point_entry`, pa je svaka ljestvica (tjedan, mjesec, sve) jedan `SUM(amount)` po razdoblju.
+Maksimum po tjednu je 7 × 12 + 15 + 5 = **104 boda**. Svaki bod je zapis s datumom u tablici `point`, pa je svaka ljestvica (tjedan, mjesec, sve) jedan `SUM(amount)` po razdoblju.
 
 ### Konačna odluka o videu
 
@@ -125,43 +125,45 @@ flowchart LR
 | **Function: push** | Iz reda čita događaje (netko je predao, video ocijenjen, kraj tjedna) i šalje Web Push na sve uređaje korisnika. |
 | **ACS Email** | Pozivnice, potvrda e-maila i reset lozinke. |
 
-### Backend: slojevi
+### Backend: struktura
 
-Backend prati clean architecture s četiri projekta, a unutar `Application` i `Api` kod je složen po feature-ima (vertical slices). Tok zahtjeva je uvijek isti: endpoint → servis → repozitorij → `DbContext`.
+Backend je jedan projekt (`Pumpalica.Api`) složen po vertical slice-ovima. Svaki feature (`Auth`, `Users`, `Groups`, `Invitations`, `Weeks`, `Submissions`, `Leaderboards`, `Push`, `Lifecycle`) ima u svojoj mapi sve što mu treba: endpointe, ugovore, FluentValidation validatore, servis, repozitorij i greške. Domena (entiteti, enumi, `Result`/`Error`, pravila igre) je u zasebnoj mapi `Domain` i ne ovisi ni o čemu. Tok zahtjeva je uvijek isti: endpoint → servis → repozitorij → `DbContext`.
 
 ```mermaid
 flowchart TB
-    subgraph ApiP["Pumpalica.Api"]
-        EP["Minimal API endpointi<br/>po feature-u"]
-        EH["Globalni exception handler<br/>→ ProblemDetails"]
-    end
-    subgraph AppP["Pumpalica.Application"]
-        VAL["FluentValidation<br/>validatori"]
-        SVC["Servisi<br/>(vraćaju Result)"]
-        IREPO["Sučelja repozitorija<br/>i vanjskih servisa"]
-    end
-    subgraph InfP["Pumpalica.Infrastructure"]
-        REPO["Repozitoriji"]
-        DB["EF Core DbContext"]
-        EXT["Blob, Queue, Email,<br/>PBKDF2, JWT"]
-    end
-    subgraph DomP["Pumpalica.Domain"]
-        ENT["Entiteti i pravila"]
+    subgraph Api["Pumpalica.Api"]
+        subgraph F["Features (po slice-u)"]
+            EP["Endpointi"]
+            VAL["Validatori"]
+            SVC["Servis<br/>(vraća Result)"]
+            REPO["Repozitorij"]
+        end
+        subgraph C["Common"]
+            EH["Globalni exception handler<br/>→ ProblemDetails"]
+            RES["Result → HTTP status"]
+        end
+        subgraph I["Infrastructure"]
+            DB["EF Core DbContext<br/>+ migracije"]
+            EXT["Blob, Email, Push,<br/>PBKDF2, JWT"]
+        end
+        subgraph D["Domain"]
+            ENT["Entiteti i pravila igre"]
+        end
     end
 
     EP --> VAL
     EP --> SVC
-    SVC --> IREPO
-    REPO -. implementira .-> IREPO
-    EXT -. implementira .-> IREPO
+    EP --> RES
+    SVC --> REPO
+    SVC --> EXT
     REPO --> DB
     SVC --> ENT
     DB --> ENT
 ```
 
-Ovisnosti idu samo prema unutra: `Api` → `Application` → `Domain`, a `Infrastructure` implementira sučelja iz `Application`. Greške se vraćaju kao `Result` (bez bacanja iznimki za očekivane slučajeve), a API ih pretvara u `ProblemDetails`. Neočekivane iznimke hvata jedan globalni handler.
+Greške se vraćaju kao `Result` (bez bacanja iznimki za očekivane slučajeve), a API ih pretvara u `ProblemDetails`. Neočekivane iznimke hvata jedan globalni handler. Upiti su po defaultu bez praćenja promjena (`NoTracking`), a repozitoriji koji mijenjaju podatke izričito traže `AsTracking()`.
 
-Konvencije baze: `int` sekvencijalni id-evi, tablice u jednini, tablice i stupci u `snake_case`.
+Konvencije baze: `int` sekvencijalni id-evi, tablice u jednini, tablice i stupci u `snake_case` (paket `EFCore.NamingConventions`).
 
 ## Tokovi
 
@@ -194,7 +196,7 @@ sequenceDiagram
     G->>A: POST vote 👍 / 👎
     A->>D: Spremi glas (+1 bod glasaču)
     Note over A,D: Do 24 h nakon kraja dana:<br/>većina glasova ili AI odlučuje
-    A->>D: Konačna odluka i bodovi (point_entry)
+    A->>D: Konačna odluka i bodovi (point)
     A->>Q: Događaj „ocijenjeno“
     Q-->>K: Push „Tvoji čučnjevi su prošli ✅ +10“
 ```
@@ -246,9 +248,9 @@ erDiagram
     user ||--o{ submission : "predaje"
     submission ||--o{ vote : "dobiva"
     user ||--o{ vote : "glasa"
-    user ||--o{ point_entry : "osvaja"
-    group ||--o{ point_entry : "u grupi"
-    week ||--o{ point_entry : "u tjednu"
+    user ||--o{ point : "osvaja"
+    group ||--o{ point : "u grupi"
+    week ||--o{ point : "u tjednu"
     user ||--o{ push_subscription : "uređaji"
 
     user {
@@ -320,14 +322,16 @@ erDiagram
         bool is_pass
         datetime created_at
     }
-    point_entry {
+    point {
         int id PK
         int user_id FK
         int group_id FK
         int week_id FK
-        date date
+        int submission_id FK "null za bonuse"
+        datetime earned_at
         int amount
-        string reason "pass / bonus / perfect_week / vote"
+        string reason "Pass / OverTargetBonus / PerfectWeek / Vote"
+        datetime created_at
     }
     push_subscription {
         int id PK
@@ -339,7 +343,7 @@ erDiagram
     }
 ```
 
-Svi `datetime` stupci su u UTC-u (`datetime2`, vrijednosti s `Kind = Utc`). `group` je rezervirana riječ u SQL-u, pa je EF Core piše u uglatim zagradama. Indeksi potrebni od prvog dana: `point_entry (group_id, date)`, `submission (challenge_id, user_id)` i `invitation (token_hash)`.
+Svi `datetime` stupci su u UTC-u (`datetime2`, vrijednosti s `Kind = Utc`). `group` je rezervirana riječ u SQL-u, pa je EF Core piše u uglatim zagradama. Indeksi potrebni od prvog dana: `point (group_id, earned_at)`, `submission (challenge_id, user_id)` i `invitation (token_hash)`.
 
 ## Vrijeme i vremenske zone
 

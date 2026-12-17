@@ -1,12 +1,9 @@
 using System.Globalization;
 using FluentValidation;
 using Pumpalica.Api;
-using Pumpalica.Api.BackgroundJobs;
-using Pumpalica.Api.Common;
 using Pumpalica.Api.Features;
-using Pumpalica.Application;
-using Pumpalica.Infrastructure;
-using Pumpalica.Infrastructure.Persistence;
+using Pumpalica.Api.Infrastructure;
+using Pumpalica.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
@@ -15,11 +12,9 @@ ValidatorOptions.Global.LanguageManager.Culture = new CultureInfo("hr");
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services
-    .AddApplication()
+    .AddApi(builder.Configuration)
     .AddInfrastructure(builder.Configuration)
-    .AddApi(builder.Configuration);
-
-builder.Services.AddHostedService<WeekLifecycleWorker>();
+    .AddFeatures();
 
 var app = builder.Build();
 
@@ -42,6 +37,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
-app.MapPumpalicaEndpoints();
+app.MapFeatureEndpoints();
 
 app.Run();

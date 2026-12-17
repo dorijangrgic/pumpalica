@@ -1,4 +1,4 @@
-using Pumpalica.Domain.Common;
+using Pumpalica.Api.Domain.Common;
 
 namespace Pumpalica.Api.Common;
 
