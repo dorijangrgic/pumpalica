@@ -16,7 +16,7 @@ Pumpalica je PWA za grupne fitness izazove među prijateljima. Jedan član grupe
 
 Vježbati sam je lako preskočiti, a vježbati s ekipom nije. Pumpalica pretvara dogovor „ajmo svi raditi sklekove“ u malu igru:
 
-- **Grupe prijatelja.** Svatko može napraviti grupu i pozvati ljude e-mailom (do 20 članova).
+- **Grupe prijatelja.** Svatko može napraviti grupu i pozvati ljude e-mailom (do 20 članova). Admin grupe može promijeniti ime grupe ili je obrisati.
 - **Tjedni izazov.** Bilo koji član isplanira tjedan: za svaki od 7 dana jednu vježbu i cilj, npr. „40 čučnjeva“ ili „60 s planka“.
 - **Dokaz videom.** Vježba se snima u aplikaciji. MediaPipe na mobitelu odmah broji ponavljanja („AI je izbrojao 18/20 sklekova“).
 - **Pošteno ocjenjivanje.** AI daje prijedlog, a grupa glasa 👍 ili 👎. Većina odlučuje; ako nitko ne glasa u 24 sata, vrijedi AI.
@@ -205,6 +205,8 @@ sequenceDiagram
 
 Grupa se može napraviti s postojećim korisnicima i/ili pozivnicama. Kod izrade (ili kasnije na ekranu grupe) upisuje se korisničko ime ili e-mail: korisničko ime odmah dodaje postojećeg korisnika u grupu (i dobije push „Ana te dodala u grupu“), a e-mail šalje pozivnicu kao u dijagramu ispod.
 
+Admin na ekranu grupe (Postavke grupe) mijenja ime grupe (`PATCH /api/groups/{id}`) ili briše grupu (`DELETE /api/groups/{id}`). Brisanje je trajno: nestaju tjedni, izazovi, predaje, glasovi, bodovi, članstva i pozivnice, a videi se brišu iz Bloba. Ostali članovi dobiju push „Grupa obrisana“.
+
 ```mermaid
 flowchart TD
     A["Član upiše e-mail prijatelja"] --> B["API spremi pozivnicu<br/>(hash tokena, vrijedi 7 dana)"]
@@ -235,6 +237,7 @@ Obavijesti idu preko Web Push protokola s VAPID ključevima, bez Firebasea. Uklj
 | Tvoj video je konačno ocijenjen | autor |
 | Tjedan je završio (nakon roka za glasanje) | svi |
 | Netko te dodao u grupu / novi član u grupi | dodani / ostali |
+| Admin je obrisao grupu | ostali članovi |
 
 Tjedan koji krene istog dana kad je objavljen odmah šalje „Krenulo je!“, a jutarnji podsjetnik tog dana preskače. Klik na obavijest otvara pravi ekran (`/danas`, `/ocijeni`, `/poredak`, rezultati tjedna) i prebacuje na grupu iz obavijesti (`?grupa=<id>`). Za sada sve radi u samom API-ju: `WeekLifecycleWorker` (uz tjedne i `DailyReminderService`) i `PushDeliveryWorker`, koji iz reda u memoriji šalje Web Push na sve uređaje korisnika i briše pretplate koje push servis više ne poznaje (404/410). Prijelaz na Azure Functions iz dijagrama ostaje opcija kad zatreba.
 
