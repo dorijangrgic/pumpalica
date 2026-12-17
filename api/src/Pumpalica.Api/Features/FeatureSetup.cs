@@ -1,4 +1,5 @@
 using FluentValidation;
+using Pumpalica.Api.Common;
 using Pumpalica.Api.Features.Auth;
 using Pumpalica.Api.Features.Groups;
 using Pumpalica.Api.Features.Invitations;
@@ -11,23 +12,42 @@ using Pumpalica.Api.Features.Weeks;
 
 namespace Pumpalica.Api.Features;
 
-/// <summary>Registers every slice (services, repositories and validators by convention) and maps its endpoints.</summary>
+/// <summary>Registers every slice (services, repositories, validators) and maps its endpoints.</summary>
 public static class FeatureSetup
 {
     public static IServiceCollection AddFeatures(this IServiceCollection services)
     {
         services.AddValidatorsFromAssemblyContaining(typeof(FeatureSetup), includeInternalTypes: true);
 
-        // Every *Service and *Repository of a slice (and of Common) is registered as scoped under its interfaces.
-        services.Scan(scan => scan
-            .FromAssemblyOf<IAuthService>()
-            .AddClasses(
-                classes => classes
-                    .InNamespaces("Pumpalica.Api.Features", "Pumpalica.Api.Common")
-                    .Where(type => type.Name.EndsWith("Service") || type.Name.EndsWith("Repository")),
-                publicOnly: false)
-            .AsImplementedInterfaces()
-            .WithScopedLifetime());
+        services.AddScoped<IMembershipRepository, MembershipRepository>();
+
+        services.AddScoped<IAuthRepository, AuthRepository>();
+        services.AddScoped<IAuthService, AuthService>();
+
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IUserService, UserService>();
+
+        services.AddScoped<IGroupRepository, GroupRepository>();
+        services.AddScoped<IGroupService, GroupService>();
+
+        services.AddScoped<IInvitationRepository, InvitationRepository>();
+        services.AddScoped<IInvitationService, InvitationService>();
+
+        services.AddScoped<IWeekRepository, WeekRepository>();
+        services.AddScoped<IWeekService, WeekService>();
+
+        services.AddScoped<ISubmissionRepository, SubmissionRepository>();
+        services.AddScoped<ISubmissionService, SubmissionService>();
+
+        services.AddScoped<ILeaderboardRepository, LeaderboardRepository>();
+        services.AddScoped<ILeaderboardService, LeaderboardService>();
+
+        services.AddScoped<IPushSubscriptionRepository, PushSubscriptionRepository>();
+        services.AddScoped<IPushSubscriptionService, PushSubscriptionService>();
+
+        services.AddScoped<ILifecycleRepository, LifecycleRepository>();
+        services.AddScoped<IWeekLifecycleService, WeekLifecycleService>();
+        services.AddScoped<IDailyReminderService, DailyReminderService>();
 
         services.AddHostedService<WeekLifecycleWorker>();
 

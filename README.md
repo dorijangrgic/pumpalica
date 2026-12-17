@@ -127,7 +127,7 @@ flowchart LR
 
 ### Backend: struktura
 
-Backend je jedan projekt (`Pumpalica.Api`) složen po vertical slice-ovima. Svaki feature (`Auth`, `Users`, `Groups`, `Invitations`, `Weeks`, `Submissions`, `Leaderboards`, `Push`, `Lifecycle`) ima u svojoj mapi sve što mu treba: endpointe, ugovore, FluentValidation validatore, servis, repozitorij i greške. Domena (entiteti, enumi, `Result`/`Error`, pravila igre) je u zasebnoj mapi `Domain` i ne ovisi ni o čemu. Tok zahtjeva je uvijek isti: endpoint → servis → repozitorij → `DbContext`.
+Backend je jedan projekt (`Pumpalica.Api`) složen po vertical slice-ovima. Svaki feature (`Auth`, `Users`, `Groups`, `Invitations`, `Weeks`, `Submissions`, `Leaderboards`, `Push`, `Lifecycle`) ima u svojoj mapi sve što mu treba: u korijenu endpointe, servis, repozitorij i greške, a svaka akcija (npr. `Groups/Create`) ima svoju podmapu sa zahtjevom, validatorom i odgovorom, jedan tip po datoteci. Servisi i repozitoriji se registriraju eksplicitno u `FeatureSetup`. Domena (entiteti, enumi, `Result`/`Error`, pravila igre) je u zasebnoj mapi `Domain` i ne ovisi ni o čemu. Tok zahtjeva je uvijek isti: endpoint → servis → repozitorij → `DbContext`.
 
 ```mermaid
 flowchart TB
@@ -161,7 +161,7 @@ flowchart TB
     DB --> ENT
 ```
 
-Greške se vraćaju kao `Result` (bez bacanja iznimki za očekivane slučajeve), a API ih pretvara u `ProblemDetails`. Neočekivane iznimke hvata jedan globalni handler. Upiti su po defaultu bez praćenja promjena (`NoTracking`), a repozitoriji koji mijenjaju podatke izričito traže `AsTracking()`.
+Servisi vraćaju `Result` (bez bacanja iznimki za očekivane slučajeve), a API ih pretvara u `ProblemDetails`. Repozitoriji samo dohvaćaju i spremaju: vraćaju `null` ili praznu listu, a servis odlučuje je li to greška (npr. 404). Neočekivane iznimke hvata jedan globalni handler. Upiti su po defaultu bez praćenja promjena (`NoTracking`); metode repozitorija bez praćenja završavaju na `ReadOnly`, a ostale vraćaju entitet s `AsTracking()` za izmjenu. Prijavljeni korisnik (id, zona) dolazi iz `ICurrentUser`, a entiteti i odgovori se grade statičkim metodama `Create`/`From`.
 
 Konvencije baze: `int` sekvencijalni id-evi, tablice u jednini, tablice i stupci u `snake_case` (paket `EFCore.NamingConventions`).
 
@@ -390,6 +390,7 @@ pumpalica/
 ├── .github/    # deploy workflow
 ├── api/        # .NET 10 backend i Azure Functions  → App Service + Functions
 ├── web/        # Angular PWA                         → Static Web Apps
+├── DEVELOPMENT_GUIDELINES.md  # pravila razvoja (kod, struktura, PR-ovi)
 └── README.md
 ```
 
