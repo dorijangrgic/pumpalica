@@ -1,0 +1,19 @@
+using Microsoft.Extensions.Logging;
+using Pumpalica.Api.Common.Abstractions;
+
+namespace Pumpalica.Api.Infrastructure.Stubs;
+
+/// <summary>Development stand-in: logs push notifications instead of sending Web Push messages.</summary>
+internal sealed class LoggingNotificationPublisher(ILogger<LoggingNotificationPublisher> logger) : INotificationPublisher
+{
+    public ValueTask PublishAsync(IReadOnlyCollection<int> userIds, PushMessage message, CancellationToken cancellationToken = default)
+    {
+        if (userIds.Count > 0)
+        {
+            logger.LogInformation("Push to users [{Users}]: {Title} – {Body} ({Url})",
+                string.Join(", ", userIds), message.Title, message.Body, message.Url);
+        }
+
+        return ValueTask.CompletedTask;
+    }
+}

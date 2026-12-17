@@ -1,5 +1,5 @@
-using Pumpalica.Application.Abstractions;
-using Pumpalica.Domain.Common;
+using Pumpalica.Api.Common.Abstractions;
+using Pumpalica.Api.Domain.Common;
 
 namespace Pumpalica.Api.Common;
 

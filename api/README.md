@@ -1,6 +1,6 @@
 # api
 
-Backend Pumpalice: .NET 10 minimal API, EF Core i Azure SQL. Clean architecture (Domain, Application, Infrastructure, Api), a unutar slojeva kod je složen po feature slice-ovima.
+Backend Pumpalice: .NET 10 minimal API, EF Core i Azure SQL. Jedan projekt složen po vertical slice-ovima, a domena je u zasebnoj mapi.
 
 ## Pokretanje lokalno
 
@@ -21,7 +21,7 @@ Nova migracija:
 
 ```bash
 dotnet tool install -g dotnet-ef
-dotnet ef migrations add ImeMigracije -p src/Pumpalica.Infrastructure -s src/Pumpalica.Api -o Persistence/Migrations
+dotnet ef migrations add ImeMigracije -p src/Pumpalica.Api -o Infrastructure/Persistence/Migrations
 ```
 
 ## Struktura
@@ -30,14 +30,20 @@ dotnet ef migrations add ImeMigracije -p src/Pumpalica.Infrastructure -s src/Pum
 api/
 ├── Pumpalica.slnx
 ├── docker-compose.yml
-└── src/
-    ├── Pumpalica.Domain/          # entiteti, enumi, Result/Error, pravila igre (bodovanje, presuda, poredak)
-    ├── Pumpalica.Application/     # Features/<Slice>: servis, ugovori, FluentValidation validatori, sučelje repozitorija
-    ├── Pumpalica.Infrastructure/  # EF Core DbContext, konfiguracije, migracije, repozitoriji, PBKDF2, JWT, stubovi
-    └── Pumpalica.Api/             # minimal API endpointi, ProblemDetails, globalni exception handler, pozadinski posao
+└── src/Pumpalica.Api/
+    ├── Program.cs
+    ├── Domain/            # entiteti, enumi, Result/Error, pravila igre (bodovanje, presuda, poredak)
+    ├── Features/          # jedan slice po mapi: Auth, Users, Groups, Invitations, Weeks,
+    │   └── <Slice>/       #   Submissions, Leaderboards, Push, Lifecycle
+    │       ├── *Endpoints.cs, *Contracts.cs, *Validators.cs, *Errors.cs
+    │       └── *Service.cs, I*Repository.cs, *Repository.cs
+    ├── Common/            # ProblemDetails mapiranje, exception handler, validacijski filter, JSON vrijeme, apstrakcije
+    └── Infrastructure/    # DbContext, EF konfiguracije, migracije, PBKDF2, JWT, stubovi
 ```
 
 Tok poziva je uvijek endpoint → servis → repozitorij → DbContext. Servisi i repozitoriji vraćaju `Result`/`Result<T>` umjesto bacanja iznimki. Neuhvaćene iznimke hvata jedan `GlobalExceptionHandler` i vraća 500 ProblemDetails.
+
+EF Core: nazivi tablica i stupaca u `snake_case` dolaze iz paketa `EFCore.NamingConventions` (`UseSnakeCaseNamingConvention`). Tablice su u jednini jer `DbContext` nema `DbSet` svojstava, pa je ime tablice ime klase entiteta, a repozitoriji koriste `db.Set<T>()`. Upiti su po defaultu `NoTracking`; repozitorij koji vraća entitet za izmjenu koristi `AsTracking()`.
 
 ## Greške i HTTP statusi
 
