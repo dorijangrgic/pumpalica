@@ -17,7 +17,7 @@ public sealed record SubmissionResponse(
     int Id,
     int ChallengeId,
     int UserId,
-    string Nickname,
+    string Username,
     DateTime ChallengeStartsAt,
     string Title,
     int Target,

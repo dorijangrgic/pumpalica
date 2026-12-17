@@ -54,8 +54,8 @@ internal sealed class WeekRepository(PumpalicaDbContext db) : IWeekRepository
             .Select(g => new { UserId = g.Key, Points = g.Sum(p => p.Amount) })
             .ToDictionaryAsync(p => p.UserId, p => p.Points, cancellationToken);
 
-    public async Task<string> GetNicknameAsync(int userId, CancellationToken cancellationToken = default) =>
-        await db.Set<User>().Where(u => u.Id == userId).Select(u => u.Nickname).SingleOrDefaultAsync(cancellationToken) ?? "?";
+    public async Task<string> GetUsernameAsync(int userId, CancellationToken cancellationToken = default) =>
+        await db.Set<User>().Where(u => u.Id == userId).Select(u => u.Username).SingleOrDefaultAsync(cancellationToken) ?? "?";
 
     public void Add(Week week) => db.Set<Week>().Add(week);
 

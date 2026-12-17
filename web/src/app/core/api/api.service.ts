@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import {
   AcceptInvitationResponse,
   ConfirmSubmissionRequest,
+  CreateGroupRequest,
   Exercise,
   GroupDetails,
   GroupSummary,
@@ -17,6 +18,7 @@ import {
   Today,
   UpdateProfileRequest,
   UploadTicket,
+  UserLookup,
   UserProfile,
   VideoUrl,
   WeekDetails,
@@ -38,8 +40,11 @@ export class ApiService {
   // Groups
   getGroups = () => this.get<GroupSummary[]>('/groups');
   getGroup = (groupId: number) => this.get<GroupDetails>(`/groups/${groupId}`);
-  createGroup = (name: string, timeZone: string) =>
-    this.post<GroupSummary>('/groups', { name, timeZone });
+  lookupUser = (username: string) =>
+    this.get<UserLookup>(`/users/lookup?username=${encodeURIComponent(username)}`);
+  createGroup = (body: CreateGroupRequest) => this.post<GroupDetails>('/groups', body);
+  addMembers = (groupId: number, usernames: string[]) =>
+    this.post<GroupDetails>(`/groups/${groupId}/members`, { usernames });
   updateGroup = (groupId: number, body: { name?: string; timeZone?: string }) =>
     this.send<GroupDetails>(this.http.patch<GroupDetails>(this.url(`/groups/${groupId}`), body));
   removeMember = (groupId: number, userId: number) =>

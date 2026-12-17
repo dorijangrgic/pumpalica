@@ -40,11 +40,11 @@ internal sealed class LeaderboardService(
             .Select(m => new
             {
                 m.UserId,
-                m.User.Nickname,
+                m.User.Username,
                 Points = pointsByUser.GetValueOrDefault(m.UserId)
             })
             .OrderByDescending(e => e.Points)
-            .ThenBy(e => e.Nickname)
+            .ThenBy(e => e.Username)
             .ToList();
 
         var ranked = new List<LeaderboardEntryResponse>(entries.Count);
@@ -55,7 +55,7 @@ internal sealed class LeaderboardService(
             ranked.Add(new LeaderboardEntryResponse(
                 rank,
                 entry.UserId,
-                entry.Nickname,
+                entry.Username,
                 entry.Points,
                 weeksWon.GetValueOrDefault(entry.UserId),
                 streaks.GetValueOrDefault(entry.UserId)));

@@ -14,5 +14,10 @@ public static class UserEndpoints
         group.MapPatch("/", async (UpdateProfileRequest request, HttpContext http, IUserService service, CancellationToken ct) =>
                 (await service.UpdateProfileAsync(http.User.GetUserId(), request, ct)).ToHttpResult())
             .Validate<UpdateProfileRequest>();
+
+        app.MapGet("/api/users/lookup", async (string username, IUserService service, CancellationToken ct) =>
+                (await service.LookupAsync(username, ct)).ToHttpResult())
+            .WithTags("Users")
+            .RequireAuthorization();
     }
 }

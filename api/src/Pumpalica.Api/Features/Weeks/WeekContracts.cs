@@ -34,7 +34,7 @@ public sealed record WeekDetailsResponse(
     string CreatedBy,
     IReadOnlyList<ChallengeResponse> Days);
 
-public sealed record MemberTodayResponse(int UserId, string Nickname, bool DoneToday);
+public sealed record MemberTodayResponse(int UserId, string Username, bool DoneToday);
 
 /// <param name="DeadlineAt">When today's challenge closes (UTC); null when there is no challenge today.</param>
 public sealed record TodayResponse(
@@ -44,7 +44,7 @@ public sealed record TodayResponse(
     ChallengeResponse? Challenge,
     IReadOnlyList<MemberTodayResponse> Members);
 
-public sealed record WeekStandingResponse(int UserId, string Nickname, int Points, int PassedDays, int Rank, bool IsWinner);
+public sealed record WeekStandingResponse(int UserId, string Username, int Points, int PassedDays, int Rank, bool IsWinner);
 
 public sealed record WeekResultsResponse(int WeekId, WeekStatus Status, IReadOnlyList<WeekStandingResponse> Standings);
 

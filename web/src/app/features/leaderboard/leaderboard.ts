@@ -76,10 +76,10 @@ const TABS: { period: LeaderboardPeriod; label: string }[] = [
                 [class]="e.rank === 1 ? 'text-brand' : 'text-muted'"
                 >{{ e.rank }}</span
               >
-              <app-avatar [userId]="e.userId" [name]="e.nickname" [size]="40" />
+              <app-avatar [userId]="e.userId" [name]="e.username" [size]="40" />
               <div class="min-w-0 flex-1">
                 <div class="truncate text-base font-semibold">
-                  {{ e.userId === myId() ? 'Ti' : e.nickname }}
+                  {{ e.userId === myId() ? 'Ti' : e.username }}
                 </div>
                 <div class="flex items-center gap-2 text-xs text-muted">
                   @if (e.streak > 0) {

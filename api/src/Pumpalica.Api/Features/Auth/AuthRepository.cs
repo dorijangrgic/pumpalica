@@ -14,6 +14,14 @@ internal sealed class AuthRepository(PumpalicaDbContext db) : IAuthRepository
     public Task<bool> EmailExistsAsync(string email, CancellationToken cancellationToken = default) =>
         db.Set<User>().AnyAsync(u => u.Email == email, cancellationToken);
 
+    public Task<bool> UsernameExistsAsync(string username, CancellationToken cancellationToken = default) =>
+        db.Set<User>().AnyAsync(u => u.Username == username, cancellationToken);
+
+    public async Task<Result<User>> GetUserByUsernameAsync(string username, CancellationToken cancellationToken = default) =>
+        await db.Set<User>().AsTracking().SingleOrDefaultAsync(u => u.Username == username, cancellationToken) is { } user
+            ? user
+            : CommonErrors.UserNotFound;
+
     public async Task<Result<User>> GetUserByEmailAsync(string email, CancellationToken cancellationToken = default) =>
         await db.Set<User>().AsTracking().SingleOrDefaultAsync(u => u.Email == email, cancellationToken) is { } user
             ? user

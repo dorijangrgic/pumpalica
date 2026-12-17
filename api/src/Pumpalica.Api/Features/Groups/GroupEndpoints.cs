@@ -24,6 +24,10 @@ public static class GroupEndpoints
                 (await service.UpdateAsync(http.User.GetUserId(), groupId, request, ct)).ToHttpResult())
             .Validate<UpdateGroupRequest>();
 
+        group.MapPost("/{groupId:int}/members", async (int groupId, AddMembersRequest request, HttpContext http, IGroupService service, CancellationToken ct) =>
+                (await service.AddMembersAsync(http.User.GetUserId(), groupId, request, ct)).ToHttpResult())
+            .Validate<AddMembersRequest>();
+
         group.MapDelete("/{groupId:int}/members/{userId:int}", async (int groupId, int userId, HttpContext http, IGroupService service, CancellationToken ct) =>
             (await service.RemoveMemberAsync(http.User.GetUserId(), groupId, userId, ct)).ToHttpResult());
 

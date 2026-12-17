@@ -29,5 +29,8 @@ internal sealed class GroupRepository(PumpalicaDbContext db) : IGroupRepository
             .Select(g => new { GroupId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.GroupId, g => g.Count, cancellationToken);
 
+    public async Task<IReadOnlyList<User>> GetUsersByUsernamesAsync(IReadOnlyCollection<string> usernames, CancellationToken cancellationToken = default) =>
+        await db.Set<User>().AsTracking().Where(u => usernames.Contains(u.Username)).ToListAsync(cancellationToken);
+
     public void Add(Group group) => db.Set<Group>().Add(group);
 }

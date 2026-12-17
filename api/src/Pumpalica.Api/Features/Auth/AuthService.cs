@@ -41,10 +41,16 @@ internal sealed class AuthService(
             return AuthErrors.EmailTaken;
         }
 
+        var username = Text.NormalizeUsername(request.Username);
+        if (await repository.UsernameExistsAsync(username, cancellationToken))
+        {
+            return AuthErrors.UsernameTaken;
+        }
+
         var user = new User
         {
             Email = email,
-            Nickname = request.Nickname.Trim(),
+            Username = username,
             PasswordHash = passwordHasher.Hash(request.Password),
             TimeZone = TimeZones.IsValid(request.TimeZone) ? request.TimeZone! : TimeZones.Default,
             CreatedAt = UtcNow
@@ -63,7 +69,10 @@ internal sealed class AuthService(
 
     public async Task<Result<AuthResponse>> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
     {
-        var userResult = await repository.GetUserByEmailAsync(Text.NormalizeEmail(request.Email), cancellationToken);
+        var login = request.Login.Trim();
+        var userResult = Text.LooksLikeEmail(login)
+            ? await repository.GetUserByEmailAsync(Text.NormalizeEmail(login), cancellationToken)
+            : await repository.GetUserByUsernameAsync(Text.NormalizeUsername(login), cancellationToken);
         if (userResult.IsFailure || !passwordHasher.Verify(request.Password, userResult.Value.PasswordHash))
         {
             return AuthErrors.InvalidCredentials;
@@ -163,7 +172,7 @@ internal sealed class AuthService(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var link = $"{_app.FrontendBaseUrl}/nova-lozinka?token={Uri.EscapeDataString(token)}";
-        await emailSender.SendAsync(AuthEmails.ResetPassword(user.Email, user.Nickname, link), cancellationToken);
+        await emailSender.SendAsync(AuthEmails.ResetPassword(user.Email, user.Username, link), cancellationToken);
         return Result.Success();
     }
 
@@ -227,6 +236,6 @@ internal sealed class AuthService(
     private Task SendConfirmationEmailAsync(User user, string token, CancellationToken cancellationToken)
     {
         var link = $"{_app.FrontendBaseUrl}/potvrda-emaila?token={Uri.EscapeDataString(token)}";
-        return emailSender.SendAsync(AuthEmails.ConfirmEmail(user.Email, user.Nickname, link), cancellationToken);
+        return emailSender.SendAsync(AuthEmails.ConfirmEmail(user.Email, user.Username, link), cancellationToken);
     }
 }

@@ -66,26 +66,11 @@ jobs:
       - name: Build i publish
         run: dotnet publish "$PROJECT" -c Release -o "${{ runner.temp }}/api"
 
-      - name: SQL skripta migracija (idempotentna)
-        env:
-          # Samo da se DbContext može složiti; skripta se generira bez spajanja na bazu.
-          ConnectionStrings__Database: "Server=localhost;Database=Pumpalica"
-          Jwt__SigningKey: "ci-only-signing-key-not-used-0123456789"
-        run: |
-          dotnet tool install --global dotnet-ef --version "10.*"
-          dotnet ef migrations script --idempotent -p "$PROJECT" -o "${{ runner.temp }}/migrations.sql"
-
       - uses: azure/login@v3
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-
-      - name: Primijeni migracije na Azure SQL
-        uses: azure/sql-action@v2
-        with:
-          connection-string: ${{ secrets.SQL_CONNECTION_STRING }}
-          path: ${{ runner.temp }}/migrations.sql
 
       - name: Postavke Web Appa iz secretsa
         env:
@@ -124,9 +109,9 @@ jobs:
         env:
           API_BASE_URL: ${{ secrets.API_BASE_URL }}
         run: |
-          for i in $(seq 1 12); do
+          for i in $(seq 1 18); do
             if curl -fsS "$API_BASE_URL/health"; then echo; exit 0; fi
-            echo "API još ne odgovara, pokušaj $i/12"; sleep 10
+            echo "API još ne odgovara, pokušaj $i/18"; sleep 10
           done
           echo "API nije odgovorio na /health" >&2
           exit 1

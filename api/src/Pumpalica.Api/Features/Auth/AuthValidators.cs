@@ -11,10 +11,21 @@ public static class PasswordRules
         rule.NotEmpty().MinimumLength(MinLength).MaximumLength(MaxLength);
 }
 
-public static class NicknameRules
+public static class UsernameRules
 {
-    public static IRuleBuilderOptions<T, string> ValidNickname<T>(this IRuleBuilder<T, string> rule) =>
-        rule.NotEmpty().Length(3, 20);
+    public const int MinLength = 3;
+    public const int MaxLength = 20;
+
+    /// <summary>
+    /// Usernames are unique and can be used to log in, so they cannot contain '@' (that would look like an
+    /// e-mail) or whitespace.
+    /// </summary>
+    public static IRuleBuilderOptions<T, string> ValidUsername<T>(this IRuleBuilder<T, string> rule) =>
+        rule.NotEmpty()
+            .Must(u => u.Trim().Length is >= MinLength and <= MaxLength)
+            .WithMessage($"Korisničko ime mora imati {MinLength} do {MaxLength} znakova.")
+            .Must(u => !u.Trim().Any(c => c == '@' || char.IsWhiteSpace(c)))
+            .WithMessage("Korisničko ime ne smije sadržavati razmake ni znak @.");
 }
 
 public sealed class RegisterRequestValidator : AbstractValidator<RegisterRequest>
@@ -22,7 +33,7 @@ public sealed class RegisterRequestValidator : AbstractValidator<RegisterRequest
     public RegisterRequestValidator()
     {
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(256);
-        RuleFor(x => x.Nickname).ValidNickname();
+        RuleFor(x => x.Username).ValidUsername();
         RuleFor(x => x.Password).ValidPassword();
     }
 }
@@ -31,7 +42,7 @@ public sealed class LoginRequestValidator : AbstractValidator<LoginRequest>
 {
     public LoginRequestValidator()
     {
-        RuleFor(x => x.Email).NotEmpty();
+        RuleFor(x => x.Login).NotEmpty();
         RuleFor(x => x.Password).NotEmpty();
     }
 }

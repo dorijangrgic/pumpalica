@@ -25,7 +25,7 @@ public sealed class PumpalicaDbContext(DbContextOptions<PumpalicaDbContext> opti
         configurationBuilder.Properties<Enum>().HaveConversion<string>().HaveMaxLength(32);
         configurationBuilder.Properties<string>().HaveMaxLength(256);
 
-        // Every timestamp is stored in UTC and read back as UTC, so the API always returns "...Z".
-        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        // Timestamps are always UTC: the code only ever writes TimeProvider UTC values, and the JSON layer
+        // (UserTimeZoneDateTimeConverter) converts to and from the user's time zone at the API boundary.
     }
 }

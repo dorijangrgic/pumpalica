@@ -21,7 +21,7 @@ public interface IWeekRepository
 
     Task<IReadOnlyDictionary<int, int>> SumPointsByUserAsync(int weekId, CancellationToken cancellationToken = default);
 
-    Task<string> GetNicknameAsync(int userId, CancellationToken cancellationToken = default);
+    Task<string> GetUsernameAsync(int userId, CancellationToken cancellationToken = default);
 
     void Add(Week week);
 

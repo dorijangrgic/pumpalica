@@ -10,7 +10,7 @@ Treba ti .NET 10 SDK i Docker.
 cd api
 docker compose up -d                       # SQL Server 2022 na localhost:1433
 cp src/Pumpalica.Api/appsettings.Development.example.json src/Pumpalica.Api/appsettings.Development.json
-dotnet run --project src/Pumpalica.Api     # u Developmentu sam primijeni EF migracije
+dotnet run --project src/Pumpalica.Api     # kod pokretanja sam primijeni EF migracije (u svim okruženjima)
 ```
 
 API sluša na `http://localhost:5110`. Dokumentacija endpointa (Scalar) je na `/scalar`, OpenAPI na `/openapi/v1.json`.
@@ -62,11 +62,12 @@ Validacija tijela zahtjeva ide preko FluentValidation filtera i vraća 400 s pol
 
 ## Vrijeme
 
-Sve se sprema i računa u UTC-u. Tjedan i svaki dan izazova spremaju se kao UTC intervali (`starts_at`, `ends_at`) izračunati iz IANA zone grupe, pa dan uvijek traje od ponoći do ponoći po vremenu grupe. Access token nosi claim `tz` s korisnikovom IANA zonom, a JSON converter u odgovoru ispisuje svako vrijeme u toj zoni s offsetom (npr. `2026-12-18T00:00:00+01:00`). Ulazna vremena s offsetom pretvaraju se u UTC, a ona bez offseta tretiraju se kao UTC. Promjena zone u profilu ulazi u token kod sljedećeg refresha.
+Sve se sprema i računa u UTC-u. Tjedan i svaki dan izazova spremaju se kao UTC intervali (`starts_at`, `ends_at`) izračunati iz IANA zone grupe, pa dan uvijek traje od ponoći do ponoći po vremenu grupe. Access token nosi claim `tz` s korisnikovom IANA zonom, a JSON converter u odgovoru ispisuje svako vrijeme u toj zoni s offsetom (npr. `2026-12-18T00:00:00+01:00`). Ulazna vremena s offsetom pretvaraju se u UTC, a ona bez offseta tumače se u zoni korisnika pa pretvaraju u UTC. Pretvorba je samo u tom JSON sloju; EF Core nema converter za datume, a vrijednosti iz baze uvijek su UTC. Promjena zone u profilu ulazi u token kod sljedećeg refresha.
 
 ## Autentikacija
 
-- Registracija e-mailom, nadimkom i lozinkom. Lozinka se hashira vlastitim PBKDF2-SHA256 hasherom (600.000 iteracija, nasumični salt, usporedba u konstantnom vremenu) iza sučelja `IPasswordHasher`.
+- Registracija e-mailom, korisničkim imenom i lozinkom. Korisničko ime je jedinstveno (bez obzira na velika/mala slova), ima 3 do 20 znakova, bez razmaka i znaka `@`.
+- Prijava korisničkim imenom ili e-mailom, uz lozinku (polje `login`; ako sadrži `@`, traži se e-mail). Lozinka se hashira vlastitim PBKDF2-SHA256 hasherom (600.000 iteracija, nasumični salt, usporedba u konstantnom vremenu) iza sučelja `IPasswordHasher`.
 - JWT access token traje 1 h, refresh token 4 h. Refresh token se u bazi čuva samo kao SHA-256 hash, rotira se kod svakog osvježavanja, a ponovno korištenje starog tokena poništava sve sesije korisnika.
 - Pozivnica potvrđuje e-mail; bez potvrđenog e-maila ne može se predati video.
 - Auth endpointi imaju rate limit od 10 zahtjeva u minuti po IP-u.
@@ -78,8 +79,10 @@ Sve se sprema i računa u UTC-u. Tjedan i svaki dan izazova spremaju se kao UTC 
 | `POST /api/auth/register`, `/login`, `/refresh`, `/logout` | Registracija, prijava, rotacija i odjava |
 | `POST /api/auth/confirm-email`, `/resend-confirmation` | Potvrda e-maila |
 | `POST /api/auth/forgot-password`, `/reset-password` | Reset lozinke |
-| `GET`/`PATCH /api/users/me` | Profil: nadimak, vremenska zona, vrijeme podsjetnika |
-| `POST`/`GET /api/groups`, `GET`/`PATCH /api/groups/{id}` | Grupe |
+| `GET`/`PATCH /api/users/me` | Profil: korisničko ime, vremenska zona, vrijeme podsjetnika |
+| `GET /api/users/lookup?username=` | Provjera postoji li korisnik (za dodavanje u grupu) |
+| `POST`/`GET /api/groups`, `GET`/`PATCH /api/groups/{id}` | Grupe; `POST` prima i `usernames` (postojeći korisnici odmah ulaze) i `inviteEmails` (pozivnice) |
+| `POST /api/groups/{id}/members` | Dodavanje postojećih korisnika po korisničkom imenu |
 | `DELETE /api/groups/{id}/members/{userId}` | Izlazak iz grupe ili izbacivanje (admin) |
 | `POST`/`GET /api/groups/{id}/invitations` | Slanje i popis pozivnica |
 | `GET /api/invitations/{token}`, `POST /api/invitations/{token}/accept` | Pregled i prihvaćanje pozivnice |

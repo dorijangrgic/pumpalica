@@ -20,13 +20,14 @@ export interface AuthResponse {
 
 export interface RegisterRequest {
   email: string;
-  nickname: string;
+  username: string;
   password: string;
   timeZone: string | null;
 }
 
 export interface LoginRequest {
-  email: string;
+  /** E-mail or username. */
+  login: string;
   password: string;
 }
 
@@ -34,7 +35,7 @@ export interface LoginRequest {
 export interface UserProfile {
   id: number;
   email: string;
-  nickname: string;
+  username: string;
   emailConfirmed: boolean;
   timeZone: string;
   /** "HH:mm:ss" in the user's own time zone. */
@@ -42,12 +43,26 @@ export interface UserProfile {
 }
 
 export interface UpdateProfileRequest {
-  nickname?: string | null;
+  username?: string | null;
   timeZone?: string | null;
   reminderTime?: string | null;
 }
 
+export interface UserLookup {
+  id: number;
+  username: string;
+}
+
 // Groups
+export interface CreateGroupRequest {
+  name: string;
+  timeZone: string;
+  /** Existing users, added to the group right away. */
+  usernames?: string[];
+  /** People who get an e-mail invitation and join later. */
+  inviteEmails?: string[];
+}
+
 export interface GroupSummary {
   id: number;
   name: string;
@@ -58,7 +73,7 @@ export interface GroupSummary {
 
 export interface GroupMember {
   userId: number;
-  nickname: string;
+  username: string;
   role: GroupRole;
   joinedAt: string;
 }
@@ -151,7 +166,7 @@ export interface WeekDetails extends WeekSummary {
 
 export interface MemberToday {
   userId: number;
-  nickname: string;
+  username: string;
   doneToday: boolean;
 }
 
@@ -165,7 +180,7 @@ export interface Today {
 
 export interface WeekStanding {
   userId: number;
-  nickname: string;
+  username: string;
   points: number;
   passedDays: number;
   rank: number;
@@ -196,7 +211,7 @@ export interface Submission {
   id: number;
   challengeId: number;
   userId: number;
-  nickname: string;
+  username: string;
   challengeStartsAt: string;
   title: string;
   target: number;
@@ -221,7 +236,7 @@ export interface VideoUrl {
 export interface LeaderboardEntry {
   rank: number;
   userId: number;
-  nickname: string;
+  username: string;
   points: number;
   weeksWon: number;
   streak: number;

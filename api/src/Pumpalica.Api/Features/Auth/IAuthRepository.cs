@@ -8,7 +8,11 @@ public interface IAuthRepository
 {
     Task<bool> EmailExistsAsync(string email, CancellationToken cancellationToken = default);
 
+    Task<bool> UsernameExistsAsync(string username, CancellationToken cancellationToken = default);
+
     Task<Result<User>> GetUserByEmailAsync(string email, CancellationToken cancellationToken = default);
+
+    Task<Result<User>> GetUserByUsernameAsync(string username, CancellationToken cancellationToken = default);
 
     Task<Result<User>> GetUserByIdAsync(int userId, CancellationToken cancellationToken = default);
 

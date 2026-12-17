@@ -12,5 +12,8 @@ public interface IGroupRepository
 
     Task<IReadOnlyDictionary<int, int>> CountActiveMembersAsync(IReadOnlyCollection<int> groupIds, CancellationToken cancellationToken = default);
 
+    /// <summary>Users with these usernames (case-insensitive); unknown usernames are simply missing.</summary>
+    Task<IReadOnlyList<User>> GetUsersByUsernamesAsync(IReadOnlyCollection<string> usernames, CancellationToken cancellationToken = default);
+
     void Add(Group group);
 }
