@@ -461,6 +461,8 @@ Uloga *Contributor* na resource groupi dovoljna je za postavke Web Appa, deploy 
 
 API šalje mailove (potvrda e-maila, nova lozinka, pozivnica u grupu) preko Azure Communication Services Email, s vlastite domene. Preporuka je poddomena `mail.tvojadomena.hr`: tako SPF zapis ne smeta mailu koji već koristiš na glavnoj domeni.
 
+**Brzi početak bez vlastite domene:** u *Email Communication Services* → *Provision domains* → *Add domain* odaberi *Azure managed domain*. Dobiješ adresu oblika `DoNotReply@xxxx.azurecomm.net`, bez DNS zapisa. Ograničenja su mala (nekoliko mailova u minuti i nekoliko desetaka na sat) i mail češće završi u spamu, ali za testiranje i malu grupu je dovoljno. Kasnije dodaš svoju domenu po koracima ispod, spojiš je na Communication Services i samo promijeniš `EMAIL_SENDER_ADDRESS`; connection string ostaje isti.
+
 1. **Email Communication Services:** u resource groupi napravi resurs *Email Communication Services* (npr. `pumpalica-email`, *Data location* Europe).
 2. **Domena:** u njemu *Provision domains* → *Add domain* → *Custom domain*, upiši `mail.tvojadomena.hr`. Portal pokaže TXT zapis za verifikaciju.
 3. **Cloudflare DNS** (*DNS* → *Records* → *Add record*; u polje *Name* ide samo dio ispred glavne domene, Cloudflare doda ostatak):
