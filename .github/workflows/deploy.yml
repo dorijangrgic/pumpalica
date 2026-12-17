@@ -72,7 +72,7 @@ jobs:
           ConnectionStrings__Database: "Server=localhost;Database=Pumpalica"
           Jwt__SigningKey: "ci-only-signing-key-not-used-0123456789"
         run: |
-          dotnet tool install --global dotnet-ef
+          dotnet tool install --global dotnet-ef --version "10.*"
           dotnet ef migrations script --idempotent -p "$PROJECT" -o "${{ runner.temp }}/migrations.sql"
 
       - uses: azure/login@v3
