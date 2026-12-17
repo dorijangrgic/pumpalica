@@ -5,6 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiService } from '../api/api.service';
 import { AuthResponse, LoginRequest, RegisterRequest, UserProfile } from '../api/models';
+import { PushService } from '../push/push.service';
 
 interface Session {
   accessToken: string;
@@ -23,6 +24,7 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
+  private readonly push = inject(PushService);
   private readonly authUrl = `${environment.apiBaseUrl}/api/auth`;
 
   private readonly session = signal<Session | null>(readSession());
@@ -43,6 +45,7 @@ export class AuthService {
     );
     this.store(response);
     await this.loadProfile();
+    void this.push.sync();
   }
 
   async register(request: Omit<RegisterRequest, 'timeZone'>): Promise<void> {
@@ -54,10 +57,13 @@ export class AuthService {
     );
     this.store(response);
     await this.loadProfile();
+    void this.push.sync();
   }
 
   async logout(): Promise<void> {
     const refreshToken = this.session()?.refreshToken;
+    // While still signed in: this device stops getting this user's pushes.
+    await this.push.detach();
     this.clear();
     if (refreshToken) {
       // Best effort: the session is already gone on this device.

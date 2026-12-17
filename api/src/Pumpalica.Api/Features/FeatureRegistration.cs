@@ -29,6 +29,7 @@ public static class FeatureRegistration
         services.AddScoped<ILeaderboardService, LeaderboardService>().AddScoped<ILeaderboardRepository, LeaderboardRepository>();
         services.AddScoped<IPushSubscriptionService, PushSubscriptionService>().AddScoped<IPushSubscriptionRepository, PushSubscriptionRepository>();
         services.AddScoped<IWeekLifecycleService, WeekLifecycleService>().AddScoped<ILifecycleRepository, LifecycleRepository>();
+        services.AddScoped<IDailyReminderService, DailyReminderService>();
         services.AddHostedService<WeekLifecycleWorker>();
 
         return services;

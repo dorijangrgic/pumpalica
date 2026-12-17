@@ -33,13 +33,17 @@ web/src/app/
 │   ├── auth/      # JWT access/refresh (rotacija, jedan refresh za više zahtjeva), interceptor, guardovi
 │   ├── group/     # odabrana grupa i broj videa za ocjenu
 │   ├── video/     # upload na Blob preko SAS linka, AI analiza (stub)
-│   ├── push/      # Web Push (spremno, čeka VAPID ključ)
+│   ├── push/      # Web Push: uključivanje, iOS upute, veza pretplate s prijavljenim korisnikom
 │   └── format.ts  # datumi u zoni korisnika/grupe, hrvatska množina, boje avatara
 ├── features/      # ekrani: auth, onboarding, danas, snimanje, ocijeni, poredak, grupa, plan, rezultati, profil
 └── shared/        # ljuska s donjom navigacijom, zaglavlje s izborom grupe, ikone, avatar
 ```
 
 Rute su na hrvatskom jer se pojavljuju u linkovima iz mailova: `/prijava`, `/registracija`, `/pozivnica/:token`, `/potvrda-emaila`, `/nova-lozinka`, `/danas`, `/ocijeni`, `/poredak`, `/grupa`, `/plan`, `/snimanje/:id`, `/tjedan/:id/rezultati`, `/profil`.
+
+## Push obavijesti
+
+`PushService` (Angular `SwPush`) pretplaćuje preglednik s javnim VAPID ključem iz `environment.ts` i šalje pretplatu API-ju. Kod prijave se postojeća pretplata uređaja veže uz novog korisnika, a kod odjave se odveže, pa drugi račun na istom uređaju ne dobiva tuđe obavijesti. Profil pokazuje stanje (uključeno, isključeno, blokirano, „prvo dodaj na početni zaslon“ na iPhoneu u Safariju). Obavijesti otvara Angular service worker (`navigateLastFocusedOrOpen`), a `groupGuard` čita `?grupa=<id>` iz linka i prebacuje na tu grupu.
 
 ## Vrijeme
 
@@ -49,5 +53,4 @@ API sva vremena šalje s offsetom korisnikove zone. Web ih za prikaz formatira u
 
 - **AI brojanje (MediaPipe)**: `VideoAnalysisService` vraća `null`, pa ekran snimanja traži da korisnik sam upiše rezultat. Kad stigne MediaPipe, servis vraća broj ponavljanja i taj korak nestaje.
 - **Upload videa**: `VideoUploadService` šalje video PUT-om na SAS link (`x-ms-blob-type: BlockBlob`). Na produkciji linkovi vode na Azure Blob; lokalno, dok API vraća lažne linkove (`fake-storage.local`), upload se preskače.
-- **Push obavijesti**: `PushService` je spreman (Angular `SwPush`), a uključuje se kad se u `environment.ts` upiše `vapidPublicKey`.
 - **Adresa API-ja u produkciji**: deploy pipeline generira `environment.ts` iz GitHub secretsa `API_BASE_URL` i `VAPID_PUBLIC_KEY` (vidi odjeljak Deploy na Azure u glavnom README-u).

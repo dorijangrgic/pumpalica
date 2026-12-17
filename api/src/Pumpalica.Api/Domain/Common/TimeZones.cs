@@ -20,5 +20,19 @@ public static class TimeZones
         return TimeZoneInfo.ConvertTimeToUtc(localMidnight, Find(timeZoneId));
     }
 
+    /// <summary>UTC instant of a local wall-clock time on a calendar day in the given zone.</summary>
+    public static DateTime AtLocalTimeUtc(DateOnly date, TimeOnly time, string timeZoneId)
+    {
+        var zone = Find(timeZoneId);
+        var local = date.ToDateTime(time, DateTimeKind.Unspecified);
+        // A time skipped by a daylight saving jump is moved forward by an hour.
+        if (zone.IsInvalidTime(local))
+        {
+            local = local.AddHours(1);
+        }
+
+        return TimeZoneInfo.ConvertTimeToUtc(local, zone);
+    }
+
     private static TimeZoneInfo Find(string timeZoneId) => TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
 }

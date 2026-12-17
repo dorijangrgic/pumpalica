@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Pumpalica.Api.Common.Abstractions;
 using Pumpalica.Api.Infrastructure.Email;
 using Pumpalica.Api.Infrastructure.Persistence;
+using Pumpalica.Api.Infrastructure.Push;
 using Pumpalica.Api.Infrastructure.Security;
 using Pumpalica.Api.Infrastructure.Storage;
 using Pumpalica.Api.Infrastructure.Stubs;
@@ -34,8 +35,7 @@ public static class InfrastructureRegistration
 
         services.AddVideoStorage(configuration);
 
-        // Push is a stub for now; the real implementation comes next.
-        services.AddSingleton<INotificationPublisher, LoggingNotificationPublisher>();
+        services.AddPush(configuration);
 
         return services;
     }
@@ -60,6 +60,36 @@ public static class InfrastructureRegistration
         services.AddSingleton(blobService.GetBlobContainerClient(storage.VideoContainer));
         services.AddSingleton<IVideoStorage, BlobVideoStorage>();
         services.AddHostedService<BlobStorageInitializer>();
+    }
+
+    private static void AddPush(this IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(PushOptions.SectionName);
+        var push = section.Get<PushOptions>() ?? new PushOptions();
+        if (!push.IsConfigured)
+        {
+            // Local development without VAPID keys: notifications go to the log.
+            services.AddSingleton<INotificationPublisher, LoggingNotificationPublisher>();
+            return;
+        }
+
+        services.AddOptions<PushOptions>()
+            .Bind(section)
+            // Without its own contact the web app's address is the subject.
+            .PostConfigure<Microsoft.Extensions.Options.IOptions<Common.AppOptions>>((o, app) =>
+            {
+                if (string.IsNullOrWhiteSpace(o.Subject))
+                {
+                    o.Subject = app.Value.FrontendBaseUrl;
+                }
+            })
+            .Validate(o => o.Subject.StartsWith("mailto:") || o.Subject.StartsWith("https://"),
+                "Push:Subject must be a mailto: address or an https URL when VAPID keys are set.")
+            .ValidateOnStart();
+        services.AddHttpClient(PushDeliveryWorker.HttpClientName);
+        services.AddSingleton<PushQueue>();
+        services.AddSingleton<INotificationPublisher>(sp => sp.GetRequiredService<PushQueue>());
+        services.AddHostedService<PushDeliveryWorker>();
     }
 
     private static void AddEmail(this IServiceCollection services, IConfiguration configuration)

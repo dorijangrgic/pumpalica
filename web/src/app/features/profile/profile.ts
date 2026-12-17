@@ -77,18 +77,59 @@ import { Icon } from '../../shared/icon';
           </button>
         </form>
 
-        <section class="card mt-4 flex items-center justify-between gap-3 px-5 py-4">
-          <div class="flex items-center gap-3">
-            <app-icon name="bell" [size]="22" class="text-muted" />
-            <div>
-              <div class="text-[15px] font-semibold">Obavijesti</div>
-              <div class="text-[13px] text-muted">
-                {{ push.available ? 'Podsjetnik, novi tjedan i videi ekipe' : 'Stižu uskoro' }}
+        <section class="card mt-4 px-5 py-4">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <app-icon name="bell" [size]="22" class="text-muted" />
+              <div>
+                <div class="text-[15px] font-semibold">Obavijesti</div>
+                <div class="text-[13px] text-muted">
+                  @switch (push.state()) {
+                    @case ('on') {
+                      Uključene na ovom uređaju
+                    }
+                    @case ('off') {
+                      Podsjetnik, novi tjedan i videi ekipe
+                    }
+                    @case ('denied') {
+                      Blokirane u pregledniku
+                    }
+                    @case ('install-first') {
+                      Prvo dodaj aplikaciju na početni zaslon
+                    }
+                    @default {
+                      Ovaj preglednik ih ne podržava
+                    }
+                  }
+                </div>
               </div>
             </div>
+            @if (push.state() === 'off') {
+              <button type="button" class="btn-dark" [disabled]="pushBusy()" (click)="enablePush()">
+                Uključi
+              </button>
+            } @else if (push.state() === 'on') {
+              <button
+                type="button"
+                class="rounded-xl border border-line-2 bg-card px-4 py-2.5 text-sm font-semibold text-ink"
+                [disabled]="pushBusy()"
+                (click)="disablePush()"
+              >
+                Isključi
+              </button>
+            }
           </div>
-          @if (push.available) {
-            <button type="button" class="btn-dark" (click)="enablePush()">Uključi</button>
+          @if (push.state() === 'install-first') {
+            <p class="mt-3 text-[13px] text-muted">
+              Na iPhoneu obavijesti stižu samo iz aplikacije na početnom zaslonu: u Safariju dodirni
+              Dijeli, zatim „Dodaj na početni zaslon”, otvori Pumpalicu s ikone i ovdje uključi
+              obavijesti.
+            </p>
+          } @else if (push.state() === 'denied') {
+            <p class="mt-3 text-[13px] text-muted">
+              Dopusti obavijesti za Pumpalicu u postavkama preglednika ili telefona, pa se vrati
+              ovdje.
+            </p>
           }
         </section>
 
@@ -116,8 +157,10 @@ export class Profile implements OnInit {
   protected readonly saved = signal(false);
   protected readonly resent = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly pushBusy = signal(false);
 
   ngOnInit(): void {
+    void this.push.refreshState();
     const me = this.auth.profile();
     if (me) {
       this.username = me.username;
@@ -164,10 +207,24 @@ export class Profile implements OnInit {
   }
 
   protected async enablePush(): Promise<void> {
+    this.pushBusy.set(true);
+    this.error.set(null);
     try {
       await this.push.enable();
     } catch (e) {
+      await this.push.refreshState();
       this.error.set(errorMessage(e, 'Obavijesti nisu uključene. Provjeri dozvole u pregledniku.'));
+    } finally {
+      this.pushBusy.set(false);
+    }
+  }
+
+  protected async disablePush(): Promise<void> {
+    this.pushBusy.set(true);
+    try {
+      await this.push.disable();
+    } finally {
+      this.pushBusy.set(false);
     }
   }
 }

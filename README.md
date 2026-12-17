@@ -223,17 +223,20 @@ Pozivnica je vezana uz e-mail adresu, pa proslijeđeni link ne radi s drugim ra�
 
 ### Push obavijesti
 
-Obavijesti idu preko Web Push protokola s VAPID ključevima, bez Firebasea. Na iPhoneu rade samo kad je PWA dodana na početni zaslon (iOS 16.4+), pa aplikacija to traži odmah nakon registracije.
+Obavijesti idu preko Web Push protokola s VAPID ključevima, bez Firebasea. Uključuju se na ekranu Profil („Obavijesti → Uključi“), posebno na svakom uređaju. Na iPhoneu rade samo kad je PWA dodana na početni zaslon (iOS 16.4+); u Safariju Profil to objašnjava umjesto gumba.
 
 | Kada | Tko dobiva |
 |---|---|
-| Tjedan je zakazan | svi u grupi |
-| Svaki dan u odabrano vrijeme (zadano 08:00) | svi |
-| Večernji podsjetnik u 20:00 | oni koji danas još nisu predali |
-| Netko je predao video | ostali u grupi (grupirano unutar 15 min) |
+| Tjedan je zakazan | ostali u grupi |
+| Prvi dan tjedna, u vrijeme podsjetnika: „Krenulo je!“ | oni koji još nisu predali |
+| Svaki sljedeći dan u vrijeme podsjetnika iz profila (zadano 08:00, zona korisnika) | oni koji još nisu predali |
+| Večernji podsjetnik u 20:00 (`GameRules:EveningReminderTime`) | oni koji danas još nisu predali |
+| Netko je predao video | ostali u grupi |
 | Tvoj video je konačno ocijenjen | autor |
-| Tjedan je završio | svi |
-| Novi član u grupi | svi |
+| Tjedan je završio (nakon roka za glasanje) | svi |
+| Netko te dodao u grupu / novi član u grupi | dodani / ostali |
+
+Tjedan koji krene istog dana kad je objavljen odmah šalje „Krenulo je!“, a jutarnji podsjetnik tog dana preskače. Klik na obavijest otvara pravi ekran (`/danas`, `/ocijeni`, `/poredak`, rezultati tjedna) i prebacuje na grupu iz obavijesti (`?grupa=<id>`). Za sada sve radi u samom API-ju: `WeekLifecycleWorker` (uz tjedne i `DailyReminderService`) i `PushDeliveryWorker`, koji iz reda u memoriji šalje Web Push na sve uređaje korisnika i briše pretplate koje push servis više ne poznaje (404/410). Prijelaz na Azure Functions iz dijagrama ostaje opcija kad zatreba.
 
 ## Model podataka
 
@@ -424,9 +427,11 @@ Postavljaju se u *Settings → Secrets and variables → Actions* (repository se
 | `STORAGE_VIDEO_CONTAINER` | Ime Blob containera (prazno = `videos`) | `videos` |
 | `EMAIL_CONNECTION_STRING` | Connection string Azure Communication Servicesa | iz portala: *Keys* |
 | `EMAIL_SENDER_ADDRESS` | Adresa pošiljatelja | `DoNotReply@tvojadomena.hr` |
-| `VAPID_PUBLIC_KEY` | Javni VAPID ključ za Web Push (kasnije) | |
+| `VAPID_PUBLIC_KEY` | Javni VAPID ključ za Web Push (ide i u web i u API) | `npx web-push generate-vapid-keys` |
+| `VAPID_PRIVATE_KEY` | Privatni VAPID ključ, tajna | iz iste naredbe |
+| `VAPID_SUBJECT` | Kontakt za push servise (prazno = adresa weba) | `mailto:tvoj@mail.hr` |
 
-VAPID može ostati prazan dok se push ne spoji u kodu (sada je stub). Ako je `STORAGE_CONNECTION_STRING` prazan, API daje lažne upload linkove i svaki video smatra uploadanim. E-mail radi: ako su `EMAIL_*` tajne prazne, API ne šalje mailove nego ih samo zapisuje u log.
+Ako su VAPID tajne prazne, API obavijesti samo zapisuje u log, a Profil kaže da preglednik ne podržava obavijesti. Par ključeva se ne mijenja: novi par poništava sve postojeće pretplate, pa bi ih svi morali ponovno uključiti. Ako je `STORAGE_CONNECTION_STRING` prazan, API daje lažne upload linkove i svaki video smatra uploadanim. E-mail radi: ako su `EMAIL_*` tajne prazne, API ne šalje mailove nego ih samo zapisuje u log.
 
 ### Jednokratno postavljanje u Azureu
 

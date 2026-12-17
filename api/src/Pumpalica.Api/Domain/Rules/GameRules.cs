@@ -11,6 +11,9 @@ public sealed class GameRules
     public int MaxGroupMembers { get; set; } = 20;
     public int InvitationValidDays { get; set; } = 7;
     public int VotingWindowHours { get; set; } = 24;
+
+    /// <summary>Local time (user's zone) of the evening push to members who have not done today's challenge.</summary>
+    public TimeOnly EveningReminderTime { get; set; } = new(20, 0);
     public ScoringRules Scoring { get; set; } = new();
 }
 

@@ -28,9 +28,15 @@ export const guestGuard: CanActivateFn = () => {
 };
 
 /** Screens that need a group: without one the user is sent to create or join one. */
-export const groupGuard: CanActivateFn = async () => {
+export const groupGuard: CanActivateFn = async (route) => {
   const groups = inject(CurrentGroupService);
   const router = inject(Router); // inject() only works before the first await
   await groups.ensureLoaded();
+
+  // Links from push notifications carry ?grupa=<id>: show that group.
+  const linked = Number(route.queryParamMap.get('grupa'));
+  if (linked && groups.groups().some((g) => g.id === linked)) {
+    groups.select(linked);
+  }
   return groups.current() ? true : router.createUrlTree(['/dobrodosli']);
 };

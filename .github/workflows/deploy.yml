@@ -83,6 +83,9 @@ jobs:
           STORAGE_VIDEO_CONTAINER: ${{ secrets.STORAGE_VIDEO_CONTAINER }}
           EMAIL_CONNECTION_STRING: ${{ secrets.EMAIL_CONNECTION_STRING }}
           EMAIL_SENDER_ADDRESS: ${{ secrets.EMAIL_SENDER_ADDRESS }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
         run: |
           WEB_BASE_URL=$(python3 -c 'import sys,urllib.parse as u; p=u.urlsplit(sys.argv[1].strip()); print(f"{p.scheme}://{p.netloc}")' "$WEB_BASE_URL")
           az webapp config connection-string set -g "$RG" -n "$APP" \
@@ -97,7 +100,11 @@ jobs:
             Storage__ConnectionString="$STORAGE_CONNECTION_STRING" \
             Storage__VideoContainer="${STORAGE_VIDEO_CONTAINER:-videos}" \
             Email__ConnectionString="$EMAIL_CONNECTION_STRING" \
-            Email__SenderAddress="$EMAIL_SENDER_ADDRESS"
+            Email__SenderAddress="$EMAIL_SENDER_ADDRESS" \
+            Push__PublicKey="$VAPID_PUBLIC_KEY" \
+            Push__PrivateKey="$VAPID_PRIVATE_KEY" \
+            Push__Subject="$VAPID_SUBJECT"
+          if [ -z "$VAPID_PRIVATE_KEY" ]; then echo "::warning::VAPID_PRIVATE_KEY nije postavljen: push obavijesti se samo zapisuju u log."; fi
 
       - name: Blob container i CORS za upload videa
         env:

@@ -54,6 +54,20 @@ internal sealed class LifecycleRepository(PumpalicaDbContext db) : ILifecycleRep
             .Where(m => m.GroupId == groupId && m.LeftAt == null)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<GroupMember>> GetMembersForRemindersAsync(int groupId, CancellationToken cancellationToken = default) =>
+        await db.Set<GroupMember>()
+            .AsTracking()
+            .Include(m => m.User)
+            .Where(m => m.GroupId == groupId && m.LeftAt == null)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlySet<int>> GetSubmittedUserIdsAsync(int challengeId, CancellationToken cancellationToken = default) =>
+        (await db.Set<Submission>()
+            .Where(s => s.ChallengeId == challengeId && s.Status != SubmissionStatus.AwaitingUpload)
+            .Select(s => s.UserId)
+            .ToListAsync(cancellationToken))
+        .ToHashSet();
+
     public void AddPoints(IEnumerable<Point> points) => db.Set<Point>().AddRange(points);
 
     public void RemoveSubmission(Submission submission) => db.Set<Submission>().Remove(submission);

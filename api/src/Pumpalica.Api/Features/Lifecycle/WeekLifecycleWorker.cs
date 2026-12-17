@@ -1,7 +1,7 @@
 namespace Pumpalica.Api.Features.Lifecycle;
 
 /// <summary>
-/// Runs the week lifecycle on a timer inside the API. Can later move to an Azure Function (Timer trigger)
+/// Runs the week lifecycle and the daily reminders on a timer inside the API. Can later move to an Azure Function (Timer trigger)
 /// that calls the same <see cref="IWeekLifecycleService"/>.
 /// </summary>
 public sealed class WeekLifecycleWorker(
@@ -24,6 +24,16 @@ public sealed class WeekLifecycleWorker(
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 logger.LogError(exception, "Week lifecycle run failed");
+            }
+
+            try
+            {
+                await using var scope = scopeFactory.CreateAsyncScope();
+                await scope.ServiceProvider.GetRequiredService<IDailyReminderService>().RunAsync(stoppingToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                logger.LogError(exception, "Daily reminders run failed");
             }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
