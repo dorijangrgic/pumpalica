@@ -99,6 +99,29 @@ jobs:
             Email__ConnectionString="$EMAIL_CONNECTION_STRING" \
             Email__SenderAddress="$EMAIL_SENDER_ADDRESS"
 
+      - name: Blob container i CORS za upload videa
+        env:
+          WEB_BASE_URL: ${{ secrets.WEB_BASE_URL }}
+          STORAGE_CONNECTION_STRING: ${{ secrets.STORAGE_CONNECTION_STRING }}
+          STORAGE_VIDEO_CONTAINER: ${{ secrets.STORAGE_VIDEO_CONTAINER }}
+        run: |
+          if [ -z "$STORAGE_CONNECTION_STRING" ]; then echo "STORAGE_CONNECTION_STRING je prazan, preskačem."; exit 0; fi
+          origin=$(python3 -c 'import sys,urllib.parse as u; p=u.urlsplit(sys.argv[1].strip()); print(f"{p.scheme}://{p.netloc}")' "$WEB_BASE_URL")
+          container="${STORAGE_VIDEO_CONTAINER:-videos}"
+          export AZURE_STORAGE_CONNECTION_STRING="$STORAGE_CONNECTION_STRING"
+          az storage container create --name "$container" --public-access off --output none
+          # Preglednik uploada i gleda video izravno na Blobu, pa Blob mora dopustiti origin weba.
+          az storage cors clear --services b --output none
+          az storage cors add --services b --origins "$origin" \
+            --methods GET HEAD PUT OPTIONS --allowed-headers '*' --exposed-headers '*' --max-age 3600 --output none
+          echo "Blob CORS:"
+          az storage cors list --services b -o table
+          blob_host=$(python3 -c 'import os; d=dict(p.split("=",1) for p in os.environ["AZURE_STORAGE_CONNECTION_STRING"].split(";") if "=" in p); print(d.get("BlobEndpoint") or "https://%s.blob.%s" % (d["AccountName"], d.get("EndpointSuffix", "core.windows.net")))')
+          echo "Preflight prema ${blob_host%/}/$container:"
+          curl -s -o /dev/null -D - -X OPTIONS "${blob_host%/}/$container/provjera" \
+            -H "Origin: $origin" -H "Access-Control-Request-Method: PUT" \
+            -H "Access-Control-Request-Headers: x-ms-blob-type,content-type" | grep -i "^HTTP\|access-control" || true
+
       - name: Deploy na Web App
         uses: azure/webapps-deploy@v3
         with:

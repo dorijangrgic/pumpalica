@@ -433,7 +433,7 @@ VAPID može ostati prazan dok se push ne spoji u kodu (sada je stub). Ako je `ST
 1. **Web App za API:** Linux, runtime .NET 10. Za `WeekLifecycleWorker` treba *Always On* (plan B1 ili jači); na besplatnom F1 aplikacija zaspi kad nema prometa pa pozadinski posao stoji.
 2. **Azure SQL:** u *Networking* uključi *Allow Azure services and resources to access this server* (da Web App dođe do baze).
 3. **Static Web App:** kod stvaranja za *Deployment source* odaberi *Other* (da Azure ne doda svoj workflow), pa kopiraj deployment token. Vlastitu domenu dodaš u *Custom domains* i CNAME zapisom u Cloudflareu (proxy isključen, sivi oblak).
-4. **Storage account** (StorageV2). Connection string s ključem (*Access keys*) ide u `STORAGE_CONNECTION_STRING`; trebaju SAS linkovi, pa *Allow storage account key access* mora ostati uključen. Container i CORS ne treba ručno postavljati: API kod pokretanja stvori privatni container ako ga nema i doda Blob CORS pravilo za `WEB_BASE_URL` (GET, HEAD, PUT, OPTIONS, sva zaglavlja).
+4. **Storage account** (StorageV2). Connection string s ključem (*Access keys*) ide u `STORAGE_CONNECTION_STRING`; trebaju SAS linkovi, pa *Allow storage account key access* mora ostati uključen. Container i CORS ne treba ručno postavljati: deploy (korak „Blob container i CORS”) stvori privatni container i postavi Blob CORS za `WEB_BASE_URL` (GET, HEAD, PUT, OPTIONS, sva zaglavlja; ručno dodana Blob CORS pravila se brišu), a API to kod pokretanja ponovo provjeri.
 5. **E-mail:** Communication Services s verificiranom domenom, vidi [Slanje e-maila](#slanje-e-maila-azure-communication-services).
 6. **Prijava GitHuba u Azure (OIDC):**
 
