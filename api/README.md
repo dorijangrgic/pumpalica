@@ -1,18 +1,104 @@
 # api
 
-Backend Pumpalice: .NET 10 minimal API (clean architecture + vertical slices) i Azure Functions za AI ocjenu videa i podsjetnike.
+Backend Pumpalice: .NET 10 minimal API, EF Core i Azure SQL. Clean architecture (Domain, Application, Infrastructure, Api), a unutar slojeva kod je složen po feature slice-ovima.
 
-Planirana struktura:
+## Pokretanje lokalno
+
+Treba ti .NET 10 SDK i Docker.
+
+```bash
+cd api
+docker compose up -d                       # SQL Server 2022 na localhost:1433
+cp src/Pumpalica.Api/appsettings.Development.example.json src/Pumpalica.Api/appsettings.Development.json
+dotnet run --project src/Pumpalica.Api     # u Developmentu sam primijeni EF migracije
+```
+
+API sluša na `http://localhost:5110`. Dokumentacija endpointa (Scalar) je na `/scalar`, OpenAPI na `/openapi/v1.json`.
+
+Mailovi, push obavijesti i video storage su za sada stubovi: mailovi i push poruke ispisuju se u log (s linkovima za potvrdu e-maila, reset lozinke i pozivnice), a upload linkovi su lažni i svaki video se smatra uploadanim.
+
+Nova migracija:
+
+```bash
+dotnet tool install -g dotnet-ef
+dotnet ef migrations add ImeMigracije -p src/Pumpalica.Infrastructure -s src/Pumpalica.Api -o Persistence/Migrations
+```
+
+## Struktura
 
 ```
 api/
-├── src/
-│   ├── Pumpalica.Domain/          # entiteti, enumi, domenska pravila
-│   ├── Pumpalica.Application/     # feature slice-ovi: servisi, validatori, Result
-│   ├── Pumpalica.Infrastructure/  # EF Core (Azure SQL), Blob, Queue, e-mail, PBKDF2
-│   ├── Pumpalica.Api/             # minimal API endpointi, JWT, ProblemDetails
-│   └── Pumpalica.Functions/       # Blob trigger (AI provjera), Timer i Queue (push)
-└── Pumpalica.sln
+├── Pumpalica.slnx
+├── docker-compose.yml
+└── src/
+    ├── Pumpalica.Domain/          # entiteti, enumi, Result/Error, pravila igre (bodovanje, presuda, poredak)
+    ├── Pumpalica.Application/     # Features/<Slice>: servis, ugovori, FluentValidation validatori, sučelje repozitorija
+    ├── Pumpalica.Infrastructure/  # EF Core DbContext, konfiguracije, migracije, repozitoriji, PBKDF2, JWT, stubovi
+    └── Pumpalica.Api/             # minimal API endpointi, ProblemDetails, globalni exception handler, pozadinski posao
 ```
 
-Detalji arhitekture su u [glavnom README-u](../README.md#arhitektura).
+Tok poziva je uvijek endpoint → servis → repozitorij → DbContext. Servisi i repozitoriji vraćaju `Result`/`Result<T>` umjesto bacanja iznimki. Neuhvaćene iznimke hvata jedan `GlobalExceptionHandler` i vraća 500 ProblemDetails.
+
+## Greške i HTTP statusi
+
+Svaka greška je `Error(Code, Description, ErrorType)`. Tip određuje status na jednom mjestu (`ResultExtensions.ToProblem`):
+
+| ErrorType | HTTP |
+|---|---|
+| Validation | 400 |
+| Unauthorized | 401 |
+| Forbidden | 403 |
+| NotFound | 404 |
+| Conflict | 409 |
+| Failure | 500 |
+
+Validacija tijela zahtjeva ide preko FluentValidation filtera i vraća 400 s poljem `errors` (poruke na hrvatskom). Svaki ProblemDetails ima i `code`, npr. `week.already_scheduled`, da web može prikazati svoju poruku.
+
+## Vrijeme
+
+Sve se sprema i računa u UTC-u. Tjedan i svaki dan izazova spremaju se kao UTC intervali (`starts_at`, `ends_at`) izračunati iz IANA zone grupe, pa dan uvijek traje od ponoći do ponoći po vremenu grupe. Access token nosi claim `tz` s korisnikovom IANA zonom, a JSON converter u odgovoru ispisuje svako vrijeme u toj zoni s offsetom (npr. `2026-12-18T00:00:00+01:00`). Ulazna vremena s offsetom pretvaraju se u UTC, a ona bez offseta tretiraju se kao UTC. Promjena zone u profilu ulazi u token kod sljedećeg refresha.
+
+## Autentikacija
+
+- Registracija e-mailom, nadimkom i lozinkom. Lozinka se hashira vlastitim PBKDF2-SHA256 hasherom (600.000 iteracija, nasumični salt, usporedba u konstantnom vremenu) iza sučelja `IPasswordHasher`.
+- JWT access token traje 1 h, refresh token 4 h. Refresh token se u bazi čuva samo kao SHA-256 hash, rotira se kod svakog osvježavanja, a ponovno korištenje starog tokena poništava sve sesije korisnika.
+- Pozivnica potvrđuje e-mail; bez potvrđenog e-maila ne može se predati video.
+- Auth endpointi imaju rate limit od 10 zahtjeva u minuti po IP-u.
+
+## Endpointi
+
+| Metoda i ruta | Što radi |
+|---|---|
+| `POST /api/auth/register`, `/login`, `/refresh`, `/logout` | Registracija, prijava, rotacija i odjava |
+| `POST /api/auth/confirm-email`, `/resend-confirmation` | Potvrda e-maila |
+| `POST /api/auth/forgot-password`, `/reset-password` | Reset lozinke |
+| `GET`/`PATCH /api/users/me` | Profil: nadimak, vremenska zona, vrijeme podsjetnika |
+| `POST`/`GET /api/groups`, `GET`/`PATCH /api/groups/{id}` | Grupe |
+| `DELETE /api/groups/{id}/members/{userId}` | Izlazak iz grupe ili izbacivanje (admin) |
+| `POST`/`GET /api/groups/{id}/invitations` | Slanje i popis pozivnica |
+| `GET /api/invitations/{token}`, `POST /api/invitations/{token}/accept` | Pregled i prihvaćanje pozivnice |
+| `GET /api/exercises` | Katalog vježbi |
+| `POST`/`GET /api/groups/{id}/weeks`, `GET /api/groups/{id}/today` | Planiranje tjedna i današnji izazov |
+| `GET`/`PUT`/`DELETE /api/weeks/{id}`, `POST /api/weeks/{id}/publish`, `GET /api/weeks/{id}/results` | Tjedan, objava, rezultati |
+| `POST /api/challenges/{id}/submissions` | Link za upload videa (GUID ime bloba) |
+| `POST /api/submissions/{id}/confirm` | Potvrda uploada s AI rezultatom s mobitela |
+| `GET /api/submissions/{id}`, `/video-url` | Predaja i link za gledanje |
+| `PUT /api/submissions/{id}/vote` | Glas 👍/👎 |
+| `GET /api/groups/{id}/submissions/to-review` | Videi koje još trebam ocijeniti |
+| `GET /api/groups/{id}/leaderboard?period=Week\|Month\|AllTime` | Ljestvica s pobjedama i nizom |
+| `POST /api/push/subscriptions`, `/remove` | Web Push pretplate |
+
+## Pozadinski posao
+
+`WeekLifecycleWorker` svakih nekoliko minuta (u Developmentu svake minute) pokreće `IWeekLifecycleService`: pokreće zakazane tjedne, briše nedovršene uploade, nakon zatvaranja glasanja donosi konačnu presudu i dodjeljuje bodove, a nakon zadnjeg dana završava tjedan s bonusima i proglašava pobjednika. Kasnije se može preseliti u Azure Function s Timer triggerom.
+
+## Pravila igre
+
+Sva pravila su u sekciji `GameRules` u `appsettings.json` (bodovi, bonusi, rok za glasanje, maksimalan broj članova, trajanje pozivnice), pa se mogu mijenjati bez diranja koda.
+
+## Što slijedi
+
+1. Slanje mailova (Azure Communication Services).
+2. Web Push obavijesti (VAPID) i jutarnji/večernji podsjetnici.
+3. Upload i dohvat videa preko Azure Bloba i SAS URI-ja.
+4. AI provjera videa na serveru (Azure Function, Blob trigger).
