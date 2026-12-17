@@ -1,0 +1,9 @@
+<a [routerLink]="backLink()" aria-label="Natrag" class="back-btn"
+  ><app-icon name="chevronLeft" [size]="20"
+/></a>
+<div>
+  @if (eyebrow()) {
+    <div class="text-xs font-medium text-muted">{{ eyebrow() }}</div>
+  }
+  <h1 class="title">{{ title() }}</h1>
+</div>

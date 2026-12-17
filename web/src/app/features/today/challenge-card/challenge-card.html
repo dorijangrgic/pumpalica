@@ -1,0 +1,40 @@
+@let c = challenge();
+<div class="flex items-center justify-between">
+  <span class="eyebrow text-brand">Današnji izazov</span>
+  @if (deadlineAt()) {
+    <span class="text-[13px] text-muted">{{ countdown() }}</span>
+  }
+</div>
+<h1 class="text-[64px] leading-none font-bold tracking-[-0.02em]">
+  {{ c.target }}<span class="ml-2.5 text-[30px] font-semibold">{{ unitWord() }}</span>
+</h1>
+<p class="text-sm leading-relaxed text-muted">{{ tip() }}</p>
+
+@switch (c.mySubmission?.status) {
+  @case ('Submitted') {
+    <div class="rounded-2xl bg-brand-soft px-4 py-3.5 text-[15px] text-brand-ink">
+      <b>Poslano!</b>
+      @if (c.mySubmission?.aiResult !== null && c.mySubmission?.aiResult !== undefined) {
+        Rezultat: {{ c.mySubmission?.aiResult }} od {{ c.target }}.
+      }
+      Grupa sad glasa.
+    </div>
+    <a [routerLink]="['/snimanje', c.id]" class="btn-secondary">Snimi ponovo</a>
+  }
+  @case ('Finalized') {
+    @if (c.mySubmission?.finalVerdict === 'Pass') {
+      <div class="rounded-2xl bg-pass-soft px-4 py-3.5 text-[15px] font-semibold text-pass">
+        Prolaz! Današnji izazov je odrađen.
+      </div>
+    } @else {
+      <div class="rounded-2xl bg-fail-soft px-4 py-3.5 text-[15px] font-semibold text-fail">
+        Grupa je odlučila da ovaj pokušaj ne vrijedi.
+      </div>
+    }
+  }
+  @default {
+    <a [routerLink]="['/snimanje', c.id]" class="btn-primary">
+      <app-icon name="camera" [size]="22" /> Snimi se
+    </a>
+  }
+}

@@ -1,0 +1,14 @@
+@if (ready()) {
+  <div
+    class="fixed inset-x-0 top-0 z-50 mx-auto max-w-md px-4"
+    style="padding-top: max(env(safe-area-inset-top), 0.75rem)"
+  >
+    <div
+      class="flex items-center justify-between gap-3 rounded-2xl bg-ink px-4 py-3 text-sm text-white shadow-lg"
+      role="status"
+    >
+      <span>Nova verzija Pumpalice je spremna.</span>
+      <button type="button" class="font-semibold text-[#FDBA74]" (click)="reload()">Osvježi</button>
+    </div>
+  </div>
+}

@@ -1,0 +1,47 @@
+<label for="person">Ekipa (nije obavezno)</label>
+<div class="flex gap-2">
+  <input
+    id="person"
+    class="input min-w-0 flex-1"
+    type="text"
+    name="person"
+    placeholder="korisničko ime ili e-mail"
+    autocomplete="off"
+    autocapitalize="none"
+    spellcheck="false"
+    [(ngModel)]="value"
+    [ngModelOptions]="{ standalone: true }"
+    (keydown.enter)="$event.preventDefault(); add()"
+  />
+  <button
+    type="button"
+    class="btn-outline shrink-0 px-4"
+    aria-label="Dodaj osobu"
+    [disabled]="checking() || !value.trim()"
+    (click)="add()"
+  >
+    <app-icon name="plus" [size]="20" />
+  </button>
+</div>
+@if (people().length > 0) {
+  <ul class="mt-1 flex flex-wrap gap-2">
+    @for (p of people(); track p.value) {
+      <li class="flex items-center gap-1.5 rounded-full bg-chip py-1 pr-1 pl-3 text-sm font-medium">
+        <app-icon [name]="p.kind === 'invite' ? 'mail' : 'users'" [size]="14" />
+        {{ p.value }}
+        <button
+          type="button"
+          class="flex size-7 items-center justify-center rounded-full text-muted hover:text-fail"
+          [attr.aria-label]="'Makni ' + p.value"
+          (click)="remove(p.value)"
+        >
+          <app-icon name="x" [size]="14" />
+        </button>
+      </li>
+    }
+  </ul>
+  <p class="text-xs text-muted">
+    Korisnici s računom odmah ulaze u grupu, a ostali dobiju pozivnicu e-mailom.
+  </p>
+}
+<app-alert [message]="error()" />

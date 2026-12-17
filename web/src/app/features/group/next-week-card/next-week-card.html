@@ -1,0 +1,17 @@
+@if (week(); as w) {
+  <div class="min-w-0">
+    <div class="text-[13px] text-muted">
+      Sljedeći tjedan · {{ w.status === 'Draft' ? 'nacrt' : 'objavljen' }}
+    </div>
+    <div class="text-[15px] font-semibold">{{ range(w) }} · {{ w.createdBy }}</div>
+  </div>
+  @if (w.createdById === myUserId()) {
+    <a [routerLink]="['/plan', w.id]" class="btn-dark shrink-0">Uredi</a>
+  }
+} @else {
+  <div>
+    <div class="text-[13px] text-muted">Sljedeći tjedan</div>
+    <div class="text-[15px] font-semibold">Još nije isplaniran</div>
+  </div>
+  <a routerLink="/plan" class="btn-dark shrink-0">Isplaniraj</a>
+}

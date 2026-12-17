@@ -1,0 +1,17 @@
+<div class="flex items-center justify-between">
+  <span class="eyebrow text-pass">Aktivan tjedan</span>
+  <span class="text-[13px] text-muted">plan: {{ week().createdBy }}</span>
+</div>
+<ul class="flex flex-wrap gap-1.5 text-[13px]">
+  @for (day of week().days; track day.id) {
+    <li
+      class="rounded-lg px-2.5 py-1.5"
+      [class]="isToday(day) ? 'bg-brand-soft font-semibold text-brand-ink' : 'bg-chip'"
+    >
+      {{ dayLabel(day.startsAt) }} {{ label(day) }}
+    </li>
+  }
+</ul>
+<a [routerLink]="['/tjedan', week().id, 'rezultati']" class="text-sm font-semibold"
+  >Trenutni poredak tjedna →</a
+>

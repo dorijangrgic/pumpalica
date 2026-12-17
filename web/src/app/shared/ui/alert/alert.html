@@ -1,0 +1,13 @@
+@if (message()) {
+  @switch (tone()) {
+    @case ('error') {
+      <p class="error-box" role="alert">{{ message() }}</p>
+    }
+    @case ('success') {
+      <p class="text-sm font-medium text-pass" role="status">{{ message() }}</p>
+    }
+    @default {
+      <p class="text-[13px] text-muted" role="status">{{ message() }}</p>
+    }
+  }
+}

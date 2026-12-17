@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { Challenge } from '../api/models';
+import { Challenge } from '@core/api/models';
 
 export interface VideoAnalysis {
   /** Reps (or seconds) counted on the device. */

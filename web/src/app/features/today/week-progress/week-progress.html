@@ -1,0 +1,50 @@
+<ol class="flex justify-between pt-1" aria-label="Dani tjedna">
+  @for (d of days(); track d.id) {
+    <li class="flex flex-col items-center gap-1.5" [attr.aria-label]="d.label + ': ' + d.title">
+      <span
+        class="text-xs font-semibold"
+        [class]="d.state === 'today' ? 'text-brand' : 'text-muted'"
+        >{{ d.label }}</span
+      >
+      @switch (d.state) {
+        @case ('pass') {
+          <span
+            class="flex size-[38px] items-center justify-center rounded-full bg-pass text-white"
+          >
+            <app-icon name="check" [size]="18" />
+          </span>
+        }
+        @case ('fail') {
+          <span
+            class="flex size-[38px] items-center justify-center rounded-full bg-fail text-white"
+          >
+            <app-icon name="x" [size]="18" />
+          </span>
+        }
+        @case ('pending') {
+          <span
+            class="flex size-[38px] items-center justify-center rounded-full bg-brand-soft text-brand"
+          >
+            <app-icon name="clock" [size]="18" />
+          </span>
+        }
+        @case ('today') {
+          <span
+            class="flex size-[38px] items-center justify-center rounded-full border-2 border-brand text-sm font-bold text-brand"
+            >{{ d.number }}</span
+          >
+        }
+        @case ('missed') {
+          <span
+            class="flex size-[38px] items-center justify-center rounded-full bg-chip text-muted"
+          >
+            <app-icon name="x" [size]="16" />
+          </span>
+        }
+        @default {
+          <span class="size-[38px] rounded-full border border-dashed border-dash"></span>
+        }
+      }
+    </li>
+  }
+</ol>

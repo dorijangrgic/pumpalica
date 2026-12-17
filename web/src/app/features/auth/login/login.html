@@ -1,0 +1,45 @@
+<main class="page-plain flex flex-col gap-6">
+  <app-auth-heading title="Bok opet!" subtitle="Prijavi se i nastavi s izazovima." />
+
+  <form class="flex flex-col gap-3.5" (ngSubmit)="submit()">
+    <app-form-field label="Korisničko ime ili e-mail">
+      <input
+        class="input"
+        type="text"
+        name="login"
+        autocomplete="username"
+        autocapitalize="none"
+        spellcheck="false"
+        required
+        [(ngModel)]="login"
+      />
+    </app-form-field>
+    <app-form-field label="Lozinka">
+      <input
+        class="input"
+        type="password"
+        name="password"
+        autocomplete="current-password"
+        required
+        [(ngModel)]="password"
+      />
+    </app-form-field>
+    <app-alert [message]="error()" />
+    <app-submit-button class="mt-2" [busy]="busy()" busyLabel="Prijava…"
+      >Prijavi se</app-submit-button
+    >
+  </form>
+
+  <a routerLink="/zaboravljena-lozinka" class="text-center text-sm font-semibold"
+    >Zaboravio/la si lozinku?</a
+  >
+  <p class="text-center text-sm text-muted">
+    Nemaš račun?
+    <a
+      routerLink="/registracija"
+      [queryParams]="povratak() ? { povratak: povratak() } : {}"
+      class="font-semibold"
+      >Registriraj se</a
+    >
+  </p>
+</main>

@@ -1,0 +1,53 @@
+<main class="page-plain flex flex-col gap-6">
+  <div class="title text-brand">Pumpalica</div>
+  @if (loading()) {
+    <app-spinner />
+  } @else if (preview(); as p) {
+    <div class="flex items-center gap-3.5 rounded-[18px] bg-brand-soft p-4">
+      <span
+        class="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#FDE68A] text-[19px] font-bold text-[#78350F]"
+        aria-hidden="true"
+        >{{ p.invitedBy[0]?.toUpperCase() }}</span
+      >
+      <p class="text-[15px] leading-snug text-ink-2">
+        <b class="text-ink">{{ p.invitedBy }}</b> te poziva u grupu
+        <b class="text-ink">{{ p.groupName }}</b>
+      </p>
+    </div>
+
+    @if (auth.isLoggedIn()) {
+      <app-auth-heading title="Uđi u grupu" [brand]="false" />
+      <app-alert [message]="error()" />
+      <button type="button" class="btn-primary" [disabled]="busy()" (click)="accept()">
+        Pridruži se grupi
+      </button>
+    } @else {
+      <app-auth-heading
+        [title]="p.hasAccount ? 'Prijavi se i uđi u grupu' : 'Napravi račun i uđi u grupu'"
+        [brand]="false"
+      />
+      @if (p.hasAccount) {
+        <a routerLink="/prijava" [queryParams]="{ povratak: here }" class="btn-primary"
+          >Prijavi se</a
+        >
+      } @else {
+        <a
+          routerLink="/registracija"
+          [queryParams]="{ povratak: here, email: p.email }"
+          class="btn-primary"
+          >Napravi račun</a
+        >
+        <p class="text-center text-sm text-muted">
+          Već imaš račun?
+          <a routerLink="/prijava" [queryParams]="{ povratak: here }" class="font-semibold"
+            >Prijavi se</a
+          >
+        </p>
+      }
+    }
+  } @else {
+    <h1 class="text-[26px] font-bold tracking-[-0.02em]">Pozivnica ne vrijedi</h1>
+    <app-alert [message]="error()" />
+    <a routerLink="/danas" class="btn-secondary">Na početnu</a>
+  }
+</main>

@@ -1,0 +1,9 @@
+<span class="eyebrow text-muted">Danas nema izazova</span>
+@if (nextWeek(); as w) {
+  <p class="text-[15px] text-ink-2">
+    Sljedeći tjedan kreće <b class="text-ink">{{ startLabel(w) }}</b> · plan: {{ w.createdBy }}
+  </p>
+} @else {
+  <p class="text-[15px] text-ink-2">Nitko još nije isplanirao tjedan. Složi ga ti, traje minutu.</p>
+  <a routerLink="/plan" class="btn-primary">Isplaniraj tjedan</a>
+}

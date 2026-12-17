@@ -1,0 +1,25 @@
+<div class="mx-auto flex max-w-md flex-col gap-2.5 px-5 pt-3">
+  <app-alert [message]="error()" />
+  <p class="text-center text-[13px] text-muted">Svi u grupi dobit će obavijest kad objaviš plan.</p>
+  <div class="grid grid-cols-[auto_1fr] gap-2.5">
+    @if (status() !== 'Scheduled') {
+      <button
+        type="button"
+        class="btn-secondary px-4"
+        [disabled]="busy()"
+        (click)="save.emit(false)"
+      >
+        Spremi nacrt
+      </button>
+    }
+    <button
+      type="button"
+      class="btn-primary"
+      [class.col-span-2]="status() === 'Scheduled'"
+      [disabled]="busy()"
+      (click)="save.emit(true)"
+    >
+      {{ status() === 'Scheduled' ? 'Spremi promjene' : 'Objavi tjedan' }}
+    </button>
+  </div>
+</div>

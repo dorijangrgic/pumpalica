@@ -1,0 +1,28 @@
+@if (standing(); as me) {
+  <div class="flex justify-between text-sm">
+    <span class="font-semibold">Tvoj tjedan</span>
+    <span class="text-muted">{{ me.passedDays }} prolaza · {{ points(me.points) }}</span>
+  </div>
+}
+@if (days().length > 0) {
+  <ol class="flex justify-between">
+    @for (d of days(); track d.label + $index) {
+      <li class="flex flex-col items-center gap-1.5">
+        <span class="text-xs font-semibold text-muted">{{ d.label }}</span>
+        @if (d.passed) {
+          <span class="flex size-9 items-center justify-center rounded-full bg-pass text-white">
+            <app-icon name="check" [size]="16" /><span class="sr-only">prolaz</span>
+          </span>
+        } @else if (d.over) {
+          <span class="flex size-9 items-center justify-center rounded-full bg-chip text-muted">
+            <app-icon name="x" [size]="16" /><span class="sr-only">bez prolaza</span>
+          </span>
+        } @else {
+          <span class="size-9 rounded-full border border-dashed border-dash"
+            ><span class="sr-only">još nije</span></span
+          >
+        }
+      </li>
+    }
+  </ol>
+}

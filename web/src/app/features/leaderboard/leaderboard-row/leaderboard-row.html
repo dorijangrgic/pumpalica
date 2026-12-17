@@ -1,0 +1,25 @@
+@let e = entry();
+<span
+  class="w-[22px] text-lg font-bold tracking-[-0.02em]"
+  [class]="e.rank === 1 ? 'text-brand' : 'text-muted'"
+  >{{ e.rank }}</span
+>
+<app-avatar [userId]="e.userId" [name]="e.username" [size]="40" />
+<div class="min-w-0 flex-1">
+  <div class="truncate text-base font-semibold">{{ isMe() ? 'Ti' : e.username }}</div>
+  <div class="flex items-center gap-2 text-xs text-muted">
+    @if (e.streak > 0) {
+      <span class="flex items-center gap-1 text-brand-dark"
+        ><app-icon name="flame" [size]="13" /> {{ e.streak }} zaredom</span
+      >
+    }
+    @if (e.weeksWon > 0) {
+      <span class="flex items-center gap-1"
+        ><app-icon name="trophy" [size]="13" /> {{ e.weeksWon }}</span
+      >
+    }
+  </div>
+</div>
+<span class="text-[22px] font-bold tracking-[-0.02em]" [attr.aria-label]="pointsLabel()">{{
+  e.points
+}}</span>

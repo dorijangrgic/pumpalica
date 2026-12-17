@@ -1,0 +1,21 @@
+<h2 class="text-center text-[15px] font-semibold">Vrijedi li ovaj pokušaj?</h2>
+<app-alert class="mt-3" [message]="error()" />
+<div class="mt-3 grid grid-cols-2 gap-3">
+  <button
+    type="button"
+    class="flex h-16 items-center justify-center gap-2 rounded-[18px] border-2 border-fail bg-card text-base font-bold text-fail"
+    [disabled]="busy()"
+    (click)="vote(false)"
+  >
+    <app-icon name="thumbsDown" /> Ne vrijedi
+  </button>
+  <button
+    type="button"
+    class="flex h-16 items-center justify-center gap-2 rounded-[18px] border-2 border-pass bg-pass text-base font-bold text-white"
+    [disabled]="busy()"
+    (click)="vote(true)"
+  >
+    <app-icon name="thumbsUp" /> Vrijedi
+  </button>
+</div>
+<p class="mt-3 text-center text-xs text-muted">Za svaki glas dobivaš bod (najviše 5 tjedno).</p>

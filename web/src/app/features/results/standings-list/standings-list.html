@@ -1,0 +1,12 @@
+@if (standings().length > 0) {
+  <ol class="flex flex-col border-t border-line pt-2">
+    @for (s of standings(); track s.userId) {
+      <li class="flex items-center gap-3 py-2">
+        <span class="w-5 text-sm font-bold text-muted">{{ s.rank }}</span>
+        <app-avatar [userId]="s.userId" [name]="s.username" [size]="32" />
+        <span class="flex-1 text-[15px] font-medium">{{ nameOf(s) }}</span>
+        <span class="text-sm text-muted">{{ points(s.points) }}</span>
+      </li>
+    }
+  </ol>
+}

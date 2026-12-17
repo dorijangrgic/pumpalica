@@ -1,0 +1,37 @@
+<main class="page !pb-48">
+  <app-page-header
+    [title]="existing() ? 'Uredi tjedan' : 'Novi tjedan'"
+    backLink="/grupa"
+    [eyebrow]="groups.current()?.name"
+  />
+
+  @if (loading()) {
+    <app-spinner />
+  } @else {
+    <app-start-date-picker class="mt-[18px]" [options]="dateOptions()" [(value)]="startDate" />
+
+    <ol class="mt-3 flex flex-col gap-2">
+      @for (row of rows(); track $index; let i = $index) {
+        <li>
+          <app-plan-day-row
+            [row]="row"
+            (rowChange)="updateRow(i, $event)"
+            [dayLabel]="dayLabels()[i]"
+            [exercises]="exercises()"
+          />
+        </li>
+      }
+    </ol>
+
+    @if (existing(); as w) {
+      <app-delete-week-button class="mt-4" [weekId]="w.id" />
+    }
+  }
+
+  <app-plan-save-bar
+    [status]="existing()?.status ?? null"
+    [busy]="busy() || loading()"
+    [error]="error()"
+    (save)="save($event)"
+  />
+</main>

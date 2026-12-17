@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { CurrentGroupService } from '../group/current-group.service';
-import { AuthService } from './auth.service';
+import { AuthService } from '@core/auth/auth.service';
+import { CurrentGroupService } from '@core/group/current-group.service';
 
 /** Signed-in users only; loads the profile on the first visit. */
 export const authGuard: CanActivateFn = async (_route, state) => {

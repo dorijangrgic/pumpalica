@@ -1,0 +1,53 @@
+<main class="page-plain flex flex-col gap-6">
+  <app-auth-heading title="Napravi račun" subtitle="Tri polja i krećeš s izazovima." />
+
+  <form class="flex flex-col gap-3.5" (ngSubmit)="submit()">
+    <app-form-field label="E-mail">
+      <input
+        class="input"
+        type="email"
+        name="email"
+        autocomplete="email"
+        required
+        [(ngModel)]="emailValue"
+      />
+    </app-form-field>
+    <app-form-field label="Korisničko ime">
+      <input
+        class="input"
+        type="text"
+        name="username"
+        autocomplete="username"
+        minlength="3"
+        maxlength="20"
+        required
+        [(ngModel)]="username"
+      />
+    </app-form-field>
+    <app-form-field label="Lozinka" hint="Barem 8 znakova.">
+      <input
+        class="input"
+        type="password"
+        name="password"
+        autocomplete="new-password"
+        minlength="8"
+        required
+        [(ngModel)]="password"
+      />
+    </app-form-field>
+    <app-alert [message]="error()" />
+    <app-submit-button class="mt-2" [busy]="busy()" busyLabel="Stvaram račun…"
+      >Registriraj se</app-submit-button
+    >
+  </form>
+
+  <p class="text-center text-sm text-muted">
+    Već imaš račun?
+    <a
+      routerLink="/prijava"
+      [queryParams]="povratak() ? { povratak: povratak() } : {}"
+      class="font-semibold"
+      >Prijavi se</a
+    >
+  </p>
+</main>

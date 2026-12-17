@@ -1,0 +1,73 @@
+<main class="relative mx-auto flex min-h-dvh max-w-md flex-col bg-[#2A2724] text-white">
+  <div
+    class="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-5"
+    style="padding-top: max(env(safe-area-inset-top), 1.5rem)"
+  >
+    <a
+      routerLink="/danas"
+      aria-label="Natrag"
+      class="flex size-11 items-center justify-center rounded-full bg-black/45 text-white"
+    >
+      <app-icon name="chevronLeft" />
+    </a>
+    @if (challenge(); as c) {
+      <span class="rounded-full bg-black/45 px-3.5 py-2 text-sm font-semibold"
+        >Dan {{ c.dayIndex + 1 }} · {{ label() }}</span
+      >
+    }
+    <span class="w-11"></span>
+  </div>
+
+  <div class="flex flex-1 items-center justify-center">
+    @if (videoUrl(); as src) {
+      <video [src]="src" class="max-h-[70dvh] w-full object-contain" controls playsinline></video>
+    } @else if (loading()) {
+      <app-spinner />
+    } @else {
+      <app-icon name="camera" [size]="64" [stroke]="1.5" class="text-white/30" />
+    }
+  </div>
+
+  <section
+    class="rounded-t-3xl bg-card px-5 pt-[22px] text-ink"
+    style="padding-bottom: max(env(safe-area-inset-bottom), 2rem)"
+  >
+    <app-alert class="mb-3" [message]="error()" />
+
+    @if (!challenge() && !loading()) {
+      <a routerLink="/danas" class="btn-secondary">Natrag na danas</a>
+    } @else if (step() === 'pick') {
+      <app-video-picker (picked)="onFile($event)" (failed)="error.set($event)" />
+    } @else {
+      <div class="flex flex-col gap-3">
+        @if (!analysis.available) {
+          <div class="flex items-start gap-3">
+            <span
+              class="flex size-8 shrink-0 items-center justify-center rounded-full bg-warn-soft font-bold text-warn-ink"
+              >!</span
+            >
+            <p class="text-sm leading-relaxed text-ink-2">
+              <b class="text-ink">AI brojanje stiže uskoro.</b> Do tada upiši koliko si napravio/la,
+              a grupa će pogledati video i odlučiti.
+            </p>
+          </div>
+          <div class="flex items-center justify-between rounded-2xl bg-chip px-3 py-2">
+            <span class="pl-1 text-sm font-semibold">Napravio/la sam</span>
+            <app-stepper [(value)]="count" [step]="countStep()" [unit]="unit()" />
+          </div>
+        }
+
+        @if (step() === 'sending') {
+          <app-upload-progress [progress]="progress()" />
+        } @else {
+          <div class="grid grid-cols-2 gap-3">
+            <button type="button" class="btn-secondary" (click)="reset()">Snimi ponovo</button>
+            <button type="button" class="btn-primary h-[52px] text-base" (click)="send()">
+              Pošalji grupi
+            </button>
+          </div>
+        }
+      </div>
+    }
+  </section>
+</main>

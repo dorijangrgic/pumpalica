@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, from, switchMap, throwError } from 'rxjs';
-import { AuthService } from './auth.service';
+import { AuthService } from '@core/auth/auth.service';
 
 /** Calls that carry no access token (and must never trigger a refresh themselves). */
 const ANONYMOUS = /\/api\/auth\/(login|register|refresh|logout)$/;

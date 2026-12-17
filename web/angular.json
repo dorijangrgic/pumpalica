@@ -13,7 +13,9 @@
           "skipTests": true
         },
         "@schematics/angular:component": {
-          "skipTests": true
+          "style": "scss",
+          "skipTests": true,
+          "changeDetection": "OnPush"
         },
         "@schematics/angular:directive": {
           "skipTests": true
@@ -51,7 +53,8 @@
             ],
             "styles": [
               "src/styles.css"
-            ]
+            ],
+            "inlineStyleLanguage": "scss"
           },
           "configurations": {
             "production": {

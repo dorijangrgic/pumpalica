@@ -1,0 +1,11 @@
+<p class="text-sm leading-relaxed text-ink-2">
+  Postavi mobitel tako da se vidi cijelo tijelo, pa snimi cijelu vježbu u jednom komadu.
+</p>
+<label class="btn-primary">
+  <app-icon name="camera" [size]="22" /> Snimi video
+  <input type="file" accept="video/*" capture="user" class="sr-only" (change)="onFile($event)" />
+</label>
+<label class="btn-secondary">
+  <app-icon name="upload" [size]="20" /> Odaberi iz galerije
+  <input type="file" accept="video/*" class="sr-only" (change)="onFile($event)" />
+</label>

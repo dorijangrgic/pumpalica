@@ -1,0 +1,23 @@
+<main class="page">
+  <app-header [subtitle]="subtitle()" />
+
+  @if (loading()) {
+    <app-spinner />
+  } @else if (current(); as s) {
+    <p class="text-sm text-muted">
+      {{ queue().length === 1 ? 'Zadnji video' : 'Još ' + queue().length + ' videa' }}
+    </p>
+    <app-submission-video class="mt-3" [submission]="s" />
+    <app-vote-buttons class="mt-4" [submission]="s" (voted)="next($event)" />
+  } @else {
+    <div class="mt-20 flex flex-col items-center gap-3.5 px-6 text-center">
+      <app-status-badge icon="check" />
+      <h1 class="text-[26px] font-bold tracking-[-0.02em]">Sve ocijenjeno</h1>
+      <p class="text-[15px] leading-relaxed text-muted">
+        Javit ćemo ti kad netko iz grupe pošalje novi video.
+      </p>
+      <app-alert [message]="error()" />
+      <button type="button" class="btn-secondary mt-2 px-6" (click)="load()">Osvježi</button>
+    </div>
+  }
+</main>

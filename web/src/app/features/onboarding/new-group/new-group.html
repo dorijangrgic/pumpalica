@@ -1,0 +1,41 @@
+<main class="page-plain flex flex-col gap-6">
+  @if (welcome()) {
+    <app-auth-heading [title]="'Bok, ' + (auth.profile()?.username ?? '') + '!'">
+      <p class="mt-2 text-[15px] leading-relaxed text-muted">
+        Složi grupu i dodaj ekipu: postojeće korisnike po korisničkom imenu, ostale pozovi e-mailom.
+        Ako te netko već pozvao, otvori link iz e-maila i uđi u njihovu grupu.
+      </p>
+    </app-auth-heading>
+  } @else {
+    <app-page-header title="Nova grupa" backLink="/grupa" />
+  }
+
+  <form class="flex flex-col gap-3.5" (ngSubmit)="submit()">
+    <app-form-field label="Ime grupe">
+      <input
+        class="input"
+        type="text"
+        name="name"
+        maxlength="60"
+        placeholder="npr. Jutarnji sklekovi"
+        required
+        [(ngModel)]="name"
+      />
+    </app-form-field>
+    <app-people-picker [(people)]="people" />
+    <app-alert [message]="error()" />
+    <app-submit-button class="mt-2" [busy]="busy()" [disabled]="!name.trim()"
+      >Napravi grupu</app-submit-button
+    >
+  </form>
+
+  @if (welcome()) {
+    <button
+      type="button"
+      class="text-center text-sm font-semibold text-muted"
+      (click)="auth.logout()"
+    >
+      Odjavi se
+    </button>
+  }
+</main>

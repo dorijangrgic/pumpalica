@@ -1,0 +1,26 @@
+<main class="page">
+  <app-page-header title="Rezultati tjedna" backLink="/poredak" [eyebrow]="rangeLabel()" />
+
+  @if (loading()) {
+    <app-spinner />
+  } @else if (error()) {
+    <app-alert class="mt-6" [message]="error()" />
+  } @else if (results()) {
+    <div class="mt-7 flex flex-col items-center gap-1.5 text-center">
+      <app-icon name="trophy" [size]="40" class="text-brand" />
+      <h2 class="text-[28px] font-bold tracking-[-0.02em]">{{ headline() }}</h2>
+      <p class="text-sm text-muted">{{ subline() }}</p>
+    </div>
+
+    @if (standings().length > 0) {
+      <app-podium class="mt-6" [standings]="standings()" [myUserId]="myUserId()" />
+    }
+
+    <div class="card flex flex-col gap-3.5 !rounded-t-none px-[18px] pt-[18px] pb-5">
+      <app-my-week-summary [standing]="mine()" [week]="week()" [timeZone]="timeZone()" />
+      <app-standings-list class="mt-1" [standings]="rest()" [myUserId]="myUserId()" />
+    </div>
+
+    <a routerLink="/plan" class="btn-primary mt-6">Isplaniraj sljedeći tjedan</a>
+  }
+</main>
