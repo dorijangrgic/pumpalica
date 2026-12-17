@@ -15,6 +15,9 @@ export class VideoUploadService {
     file: Blob,
     onProgress: (fraction: number) => void,
   ): Promise<void> {
+    if (file.size === 0) {
+      throw new Error('Video je prazan. Snimi ga ponovo.');
+    }
     if (new URL(uploadUrl).hostname === FAKE_STORAGE_HOST) {
       // Local development without Blob: the API treats every video as uploaded.
       onProgress(1);

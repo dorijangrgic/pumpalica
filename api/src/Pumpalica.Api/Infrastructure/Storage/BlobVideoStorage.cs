@@ -1,3 +1,4 @@
+using Azure;
 using Azure.Storage.Blobs;
 using Azure.Storage.Sas;
 using Microsoft.Extensions.Options;
@@ -22,8 +23,19 @@ internal sealed class BlobVideoStorage(
     public SignedUrl CreateReadUrl(Guid videoId) =>
         CreateUrl(videoId, BlobSasPermissions.Read, _options.ReadUrlLifetimeMinutes);
 
-    public async Task<bool> ExistsAsync(Guid videoId, CancellationToken cancellationToken = default) =>
-        await Blob(videoId).ExistsAsync(cancellationToken);
+    /// <summary>An empty blob does not count: a broken upload (e.g. 0 bytes from iOS) must not be confirmed.</summary>
+    public async Task<bool> ExistsAsync(Guid videoId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var properties = await Blob(videoId).GetPropertiesAsync(cancellationToken: cancellationToken);
+            return properties.Value.ContentLength > 0;
+        }
+        catch (RequestFailedException ex) when (ex.Status == 404)
+        {
+            return false;
+        }
+    }
 
     public async Task DeleteAsync(Guid videoId, CancellationToken cancellationToken = default) =>
         await Blob(videoId).DeleteIfExistsAsync(cancellationToken: cancellationToken);

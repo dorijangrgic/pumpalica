@@ -46,8 +46,8 @@ import { Spinner } from '../../shared/spinner';
               ></video>
             } @else if (videoFailed()) {
               <p class="px-8 text-center text-sm text-white/70">
-                Video se ne može učitati. Ako radiš lokalno, spremanje videa je još stub pa videa
-                nema.
+                Video se ne može učitati. Možda je upload bio prazan ili ga ovaj preglednik ne
+                podržava.
               </p>
             } @else {
               <app-spinner />

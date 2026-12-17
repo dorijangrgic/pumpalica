@@ -214,9 +214,20 @@ export class RecordVideo implements OnInit {
 
   protected async onFile(event: Event): Promise<void> {
     const inputEl = event.target as HTMLInputElement;
-    const file = inputEl.files?.[0];
-    inputEl.value = '';
-    if (!file) {
+    const picked = inputEl.files?.[0];
+    if (!picked) {
+      return;
+    }
+    // iOS Safari drops the picked file's data once the input is cleared, and the upload then sends 0 bytes.
+    // Copy it into memory first.
+    let file: File;
+    try {
+      file = new File([await picked.arrayBuffer()], picked.name, { type: picked.type });
+    } finally {
+      inputEl.value = '';
+    }
+    if (file.size === 0) {
+      this.error.set('Video je prazan. Snimi ga ponovo ili odaberi drugi.');
       return;
     }
     this.revokePreview();
