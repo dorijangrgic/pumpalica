@@ -99,6 +99,7 @@ jobs:
           EMAIL_CONNECTION_STRING: ${{ secrets.EMAIL_CONNECTION_STRING }}
           EMAIL_SENDER_ADDRESS: ${{ secrets.EMAIL_SENDER_ADDRESS }}
         run: |
+          WEB_BASE_URL="${WEB_BASE_URL%/}"
           az webapp config connection-string set -g "$RG" -n "$APP" \
             --connection-string-type SQLAzure \
             --settings Database="$SQL_CONNECTION_STRING" \
@@ -129,6 +130,28 @@ jobs:
           done
           echo "API nije odgovorio na /health" >&2
           exit 1
+
+      - name: Provjera CORS-a za web
+        env:
+          RG: ${{ secrets.AZURE_RESOURCE_GROUP }}
+          APP: ${{ secrets.AZURE_WEBAPP_NAME }}
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          WEB_BASE_URL: ${{ secrets.WEB_BASE_URL }}
+        run: |
+          WEB_BASE_URL="${WEB_BASE_URL%/}"
+          echo "CORS postavke na razini App Servicea (trebaju biti prazne da CORS radi aplikacija):"
+          az webapp cors show -g "$RG" -n "$APP" -o json
+          allowed=$(curl -s -o /dev/null -D - -X OPTIONS "${API_BASE_URL%/}/api/auth/register" \
+            -H "Origin: $WEB_BASE_URL" \
+            -H "Access-Control-Request-Method: POST" \
+            -H "Access-Control-Request-Headers: content-type" \
+            | tr -d '\r' | grep -i '^access-control-allow-origin:' | cut -d' ' -f2-)
+          if [ "$allowed" = "$WEB_BASE_URL" ]; then
+            echo "CORS u redu: API dopušta origin weba."
+          else
+            echo "::error::API ne dopušta origin weba (WEB_BASE_URL). Access-Control-Allow-Origin je '$allowed'. WEB_BASE_URL mora biti točna adresa s koje se otvara web, npr. https://nesto.azurestaticapps.net ili vlastita domena."
+            exit 1
+          fi
 
   web:
     needs: changes
