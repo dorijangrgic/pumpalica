@@ -99,7 +99,7 @@ jobs:
           EMAIL_CONNECTION_STRING: ${{ secrets.EMAIL_CONNECTION_STRING }}
           EMAIL_SENDER_ADDRESS: ${{ secrets.EMAIL_SENDER_ADDRESS }}
         run: |
-          WEB_BASE_URL="${WEB_BASE_URL%/}"
+          WEB_BASE_URL=$(python3 -c 'import sys,urllib.parse as u; p=u.urlsplit(sys.argv[1].strip()); print(f"{p.scheme}://{p.netloc}")' "$WEB_BASE_URL")
           az webapp config connection-string set -g "$RG" -n "$APP" \
             --connection-string-type SQLAzure \
             --settings Database="$SQL_CONNECTION_STRING" \
@@ -139,17 +139,24 @@ jobs:
           WEB_BASE_URL: ${{ secrets.WEB_BASE_URL }}
         run: |
           WEB_BASE_URL="${WEB_BASE_URL%/}"
+          # Origin preglednika je samo shema + host (+ port). Ako WEB_BASE_URL ima i putanju, ovdje se vidi razlika.
+          origin=$(python3 -c 'import sys,urllib.parse as u; p=u.urlsplit(sys.argv[1].strip()); print(f"{p.scheme}://{p.netloc}")' "$WEB_BASE_URL")
+          [ "$origin" = "$WEB_BASE_URL" ] && echo "WEB_BASE_URL je čisti origin." || echo "::warning::WEB_BASE_URL nije čisti origin; origin je $origin"
           echo "CORS postavke na razini App Servicea (trebaju biti prazne da CORS radi aplikacija):"
-          az webapp cors show -g "$RG" -n "$APP" -o json
-          allowed=$(curl -s -o /dev/null -D - -X OPTIONS "${API_BASE_URL%/}/api/auth/register" \
-            -H "Origin: $WEB_BASE_URL" \
+          az webapp cors show -g "$RG" -n "$APP" -o json || true
+          echo "Cors postavke aplikacije:"
+          az webapp config appsettings list -g "$RG" -n "$APP" --query "[?starts_with(name, 'Cors')].name" -o tsv
+          headers=$(curl -s -o /dev/null -D - -X OPTIONS "${API_BASE_URL%/}/api/auth/register" \
+            -H "Origin: $origin" \
             -H "Access-Control-Request-Method: POST" \
-            -H "Access-Control-Request-Headers: content-type" \
-            | tr -d '\r' | grep -i '^access-control-allow-origin:' | cut -d' ' -f2-)
-          if [ "$allowed" = "$WEB_BASE_URL" ]; then
+            -H "Access-Control-Request-Headers: content-type" | tr -d '\r')
+          echo "Odgovor na preflight:"
+          echo "$headers"
+          allowed=$(echo "$headers" | grep -i '^access-control-allow-origin:' | cut -d' ' -f2-)
+          if [ "$allowed" = "$origin" ]; then
             echo "CORS u redu: API dopušta origin weba."
           else
-            echo "::error::API ne dopušta origin weba (WEB_BASE_URL). Access-Control-Allow-Origin je '$allowed'. WEB_BASE_URL mora biti točna adresa s koje se otvara web, npr. https://nesto.azurestaticapps.net ili vlastita domena."
+            echo "::error::API ne dopušta origin weba. Access-Control-Allow-Origin je '$allowed'."
             exit 1
           fi
 
