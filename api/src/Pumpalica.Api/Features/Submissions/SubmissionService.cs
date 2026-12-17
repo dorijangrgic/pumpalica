@@ -25,7 +25,8 @@ internal sealed class SubmissionService(
     IVideoStorage videoStorage,
     INotificationPublisher notifications,
     IOptions<GameRules> gameRules,
-    TimeProvider timeProvider) : ISubmissionService
+    TimeProvider timeProvider,
+    ILogger<SubmissionService> logger) : ISubmissionService
 {
     private readonly GameRules _rules = gameRules.Value;
 
@@ -59,8 +60,11 @@ internal sealed class SubmissionService(
             repository.Add(submission);
         }
 
+        // A started but never confirmed re-upload may have left a blob behind; it is replaced by the new one.
+        var abandonedVideoId = submission.PendingVideoId;
         submission.PendingVideoId = Guid.NewGuid();
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await DeleteVideoAsync(abandonedVideoId);
 
         var uploadUrl = videoStorage.CreateUploadUrl(submission.PendingVideoId.Value);
         return new UploadTicketResponse(submission.Id, submission.PendingVideoId.Value, uploadUrl.Url, uploadUrl.ExpiresAt);
@@ -107,10 +111,8 @@ internal sealed class SubmissionService(
         submission.Votes.Clear();
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        if (previousVideoId is { } oldVideo)
-        {
-            await videoStorage.DeleteAsync(oldVideo, cancellationToken);
-        }
+        // The old recording is no longer shown to anyone, so it goes from storage too.
+        await DeleteVideoAsync(previousVideoId);
 
         if (isFirstSubmission)
         {
@@ -241,6 +243,24 @@ internal sealed class SubmissionService(
             .ToList();
         var message = Notifications.Submitted(groupId, submission.User.Username, challenge.Title, challenge.Target, Notifications.UnitLabel(challenge.Unit));
         await notifications.PublishAsync(recipients, message, cancellationToken);
+    }
+
+    /// <summary>Storage clean-up after the database is saved: a failure is logged, never shown to the user.</summary>
+    private async Task DeleteVideoAsync(Guid? videoId)
+    {
+        if (videoId is not { } id)
+        {
+            return;
+        }
+
+        try
+        {
+            await videoStorage.DeleteAsync(id, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Video {VideoId} was not removed from storage", id);
+        }
     }
 
     private DateTime VotingClosesAt(Submission submission) =>

@@ -11,6 +11,7 @@ public interface ILifecycleRepository
     Task<IReadOnlyList<Submission>> GetUnfinalizedSubmissionsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Upload tickets that were never confirmed and whose day has ended.</summary>
+    /// <summary>Submissions whose day is over but that still hold an unconfirmed upload.</summary>
     Task<IReadOnlyList<Submission>> GetStaleUploadsAsync(DateTime utcNow, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<Submission>> GetSubmissionsOfWeekAsync(int weekId, CancellationToken cancellationToken = default);

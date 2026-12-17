@@ -23,6 +23,7 @@ internal sealed class WeekLifecycleService(
     INotificationPublisher notifications,
     IOptions<GameRules> gameRules,
     TimeProvider timeProvider,
+    IVideoStorage videoStorage,
     ILogger<WeekLifecycleService> logger) : IWeekLifecycleService
 {
     private readonly GameRules _rules = gameRules.Value;
@@ -49,18 +50,43 @@ internal sealed class WeekLifecycleService(
         }
     }
 
-    /// <summary>Upload links that were never confirmed are dropped once their day is over.</summary>
+    /// <summary>
+    /// Uploads that were never confirmed are dropped once their day is over, with any blob they left behind:
+    /// a submission that never got a video is removed, one that has a video only loses the abandoned re-upload.
+    /// </summary>
     private async Task RemoveStaleUploadsAsync(CancellationToken cancellationToken)
     {
         var stale = await repository.GetStaleUploadsAsync(UtcNow, cancellationToken);
-        foreach (var submission in stale)
+        if (stale.Count == 0)
         {
-            repository.RemoveSubmission(submission);
+            return;
         }
 
-        if (stale.Count > 0)
+        var abandoned = stale.Select(s => s.PendingVideoId!.Value).ToList();
+        foreach (var submission in stale)
         {
-            await unitOfWork.SaveChangesAsync(cancellationToken);
+            if (submission.Status == SubmissionStatus.AwaitingUpload)
+            {
+                repository.RemoveSubmission(submission);
+            }
+            else
+            {
+                submission.PendingVideoId = null;
+            }
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        foreach (var videoId in abandoned)
+        {
+            try
+            {
+                await videoStorage.DeleteAsync(videoId, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Abandoned upload {VideoId} was not removed from storage", videoId);
+            }
         }
     }
 
