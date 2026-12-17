@@ -10,6 +10,7 @@ Pumpalica je PWA za grupne fitness izazove među prijateljima. Jedan član grupe
 - [Vrijeme i vremenske zone](#vrijeme-i-vremenske-zone)
 - [Struktura repozitorija](#struktura-repozitorija)
 - [Tehnološki stack](#tehnološki-stack)
+- [Autori](#autori)
 
 ## Ideja
 
@@ -382,3 +383,7 @@ flowchart LR
 | E-mail | Azure Communication Services Email |
 | Hosting | Azure Static Web Apps (web), Azure App Service (API) |
 | DNS | Cloudflare |
+
+## Autori
+
+Pumpalicu je osmislio, isplanirao i orkestrirao **[Dorijan Grgić](https://github.com/dorijangrgic)**: on je donio odluke o ideji, arhitekturi i tehnologijama te vodio izradu korak po korak. Kod, dokumentaciju i dijagrame implementirao je **[Claude](https://claude.ai)** (Anthropic) prema tim uputama.
