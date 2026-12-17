@@ -26,7 +26,7 @@ internal sealed class LifecycleRepository(PumpalicaDbContext db) : ILifecycleRep
     public async Task<IReadOnlyList<Submission>> GetStaleUploadsAsync(DateTime utcNow, CancellationToken cancellationToken = default) =>
         await db.Set<Submission>()
             .AsTracking()
-            .Where(s => s.Status == SubmissionStatus.AwaitingUpload && s.Challenge.EndsAt <= utcNow)
+            .Where(s => s.PendingVideoId != null && s.Challenge.EndsAt <= utcNow)
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<Submission>> GetSubmissionsOfWeekAsync(int weekId, CancellationToken cancellationToken = default) =>
