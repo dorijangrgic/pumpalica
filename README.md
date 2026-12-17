@@ -7,6 +7,7 @@ Pumpalica je PWA za grupne fitness izazove među prijateljima. Jedan član grupe
 - [Arhitektura](#arhitektura)
 - [Tokovi](#tokovi)
 - [Model podataka](#model-podataka)
+- [Vrijeme i vremenske zone](#vrijeme-i-vremenske-zone)
 - [Struktura repozitorija](#struktura-repozitorija)
 - [Tehnološki stack](#tehnološki-stack)
 
@@ -63,7 +64,7 @@ stateDiagram-v2
     Zavrsen: Završen (bodovi zaključani, pobjednik)
 ```
 
-Grupa u jednom trenutku ima najviše jedan aktivan i jedan zakazan tjedan. Video za dan predaje se do 23:59 tog dana; propušteni dan se ne može nadoknaditi.
+Grupa u jednom trenutku ima najviše jedan aktivan i jedan zakazan tjedan. Video za dan predaje se do 23:59 tog dana u vremenskoj zoni grupe; propušteni dan se ne može nadoknaditi. Kako se rokovi računaju, piše u odjeljku [Vrijeme i vremenske zone](#vrijeme-i-vremenske-zone).
 
 ## Arhitektura
 
@@ -255,14 +256,14 @@ erDiagram
         string nickname
         string password_hash
         bool email_confirmed
-        string timezone
-        time reminder_time
+        string timezone "IANA, npr. Europe/Zagreb"
+        time reminder_time "lokalno vrijeme korisnika"
         datetime created_at
     }
     group {
         int id PK
         string name
-        string timezone
+        string timezone "IANA"
         int created_by FK
         datetime created_at
     }
@@ -337,7 +338,16 @@ erDiagram
     }
 ```
 
-`group` je rezervirana riječ u SQL-u, pa je EF Core piše u uglatim zagradama. Indeksi potrebni od prvog dana: `point_entry (group_id, date)`, `submission (challenge_id, user_id)` i `invitation (token_hash)`.
+Svi `datetime` stupci su u UTC-u (`datetime2`, vrijednosti s `Kind = Utc`). `group` je rezervirana riječ u SQL-u, pa je EF Core piše u uglatim zagradama. Indeksi potrebni od prvog dana: `point_entry (group_id, date)`, `submission (challenge_id, user_id)` i `invitation (token_hash)`.
+
+## Vrijeme i vremenske zone
+
+- **Sve se sprema u UTC.** Svaki trenutak u bazi (`created_at`, `submitted_at`, `expires_at`, `finalized_at`...) je UTC, a API ih šalje u ISO 8601 formatu sa sufiksom `Z`.
+- **Korisnik nigdje ne upisuje datum.** Datumi nastaju na serveru, a početak tjedna autor bira među ponuđenim danima, pa nema ručnog unosa koji bi trebalo pretvarati.
+- **Prikaz je u zoni korisnika.** Web pretvara UTC u lokalno vrijeme preglednika, pa „do ponoći još 4 h“ uvijek odgovara satu na mobitelu.
+- **IANA zone na korisniku i grupi.** `user.timezone` (npr. `Europe/Zagreb`) se automatski uzima iz preglednika (`Intl.DateTimeFormat().resolvedOptions().timeZone`) i služi za podsjetnike. `group.timezone` određuje kad počinje i završava dan izazova za cijelu grupu, pa svi imaju isti rok.
+- **Rokovi se računaju iz zone grupe.** Za dan izazova server uzme `challenge.date` (kalendarski dan u zoni grupe), izračuna ponoć u toj zoni pomoću `TimeZoneInfo.FindSystemTimeZoneById` (IANA id radi na .NET-u na svim platformama) i pretvori je u UTC. Tako ljetno i zimsko računanje vremena rade sami od sebe.
+- **Podsjetnici** se također računaju po IANA zoni: Timer funkcija svakih 15 minuta za svakog korisnika pretvori trenutni UTC u njegovo lokalno vrijeme i usporedi s `reminder_time`.
 
 ## Struktura repozitorija
 
