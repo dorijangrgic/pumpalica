@@ -44,14 +44,8 @@ internal sealed class WeekLifecycleService(
         {
             week.Status = WeekStatus.Active;
             await unitOfWork.SaveChangesAsync(cancellationToken);
+            // No push at midnight: the first daily reminder (at each member's reminder time) announces the week.
             logger.LogInformation("Week {WeekId} of group {GroupId} started", week.Id, week.GroupId);
-
-            var challenge = week.ChallengeAt(UtcNow) ?? week.Challenges.MinBy(c => c.DayIndex)!;
-            var members = await repository.GetActiveMembersAsync(week.GroupId, cancellationToken);
-            await notifications.PublishAsync(
-                members.Select(m => m.UserId).ToList(),
-                Notifications.WeekStarted(week.Id, challenge.Title, challenge.Target, Notifications.UnitLabel(challenge.Unit)),
-                cancellationToken);
         }
     }
 
@@ -92,7 +86,7 @@ internal sealed class WeekLifecycleService(
 
             await notifications.PublishAsync(
                 [submission.UserId],
-                Notifications.SubmissionFinalized(submission.Id, submission.Challenge.Title, verdict == Verdict.Pass, points.Sum(p => p.Amount)),
+                Notifications.SubmissionFinalized(submission.Challenge.Week.GroupId, submission.Id, submission.Challenge.Title, verdict == Verdict.Pass, points.Sum(p => p.Amount)),
                 cancellationToken);
         }
     }
@@ -173,7 +167,7 @@ internal sealed class WeekLifecycleService(
             .Select(s => usernames[s.UserId])
             .ToList();
 
-        await notifications.PublishAsync(usernames.Keys.ToList(), Notifications.WeekFinished(week.Id, winners), cancellationToken);
+        await notifications.PublishAsync(usernames.Keys.ToList(), Notifications.WeekFinished(week.GroupId, week.Id, winners), cancellationToken);
     }
 
     private bool IsVotingClosed(Submission submission) =>

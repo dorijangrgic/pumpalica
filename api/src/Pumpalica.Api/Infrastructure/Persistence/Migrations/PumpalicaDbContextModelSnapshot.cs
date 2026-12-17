@@ -131,6 +131,14 @@ namespace Pumpalica.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2")
                         .HasColumnName("joined_at");
 
+                    b.Property<DateOnly?>("LastEveningReminderOn")
+                        .HasColumnType("date")
+                        .HasColumnName("last_evening_reminder_on");
+
+                    b.Property<DateOnly?>("LastReminderOn")
+                        .HasColumnType("date")
+                        .HasColumnName("last_reminder_on");
+
                     b.Property<DateTime?>("LeftAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("left_at");

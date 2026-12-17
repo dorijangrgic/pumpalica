@@ -21,6 +21,12 @@ public interface ILifecycleRepository
 
     Task<IReadOnlyList<GroupMember>> GetActiveMembersAsync(int groupId, CancellationToken cancellationToken = default);
 
+    /// <summary>Active members with their user, tracked so reminder marks can be saved.</summary>
+    Task<IReadOnlyList<GroupMember>> GetMembersForRemindersAsync(int groupId, CancellationToken cancellationToken = default);
+
+    /// <summary>Users who already sent a video for the challenge.</summary>
+    Task<IReadOnlySet<int>> GetSubmittedUserIdsAsync(int challengeId, CancellationToken cancellationToken = default);
+
     void AddPoints(IEnumerable<Point> points);
 
     void RemoveSubmission(Submission submission);

@@ -126,7 +126,7 @@ internal sealed class WeekService(
             var today = week.ChallengeAt(UtcNow) ?? week.Challenges.MinBy(c => c.DayIndex)!;
             await notifications.PublishAsync(
                 await memberships.GetActiveMemberIdsAsync(week.GroupId, cancellationToken),
-                Notifications.WeekStarted(week.Id, today.Title, today.Target, Notifications.UnitLabel(today.Unit)),
+                Notifications.WeekStarted(week.GroupId, week.Id, today.Title, today.Target, Notifications.UnitLabel(today.Unit)),
                 cancellationToken);
         }
         else

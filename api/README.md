@@ -15,7 +15,7 @@ dotnet run --project src/Pumpalica.Api     # kod pokretanja sam primijeni EF mig
 
 API sluša na `http://localhost:5110`. Dokumentacija endpointa (Scalar) je na `/scalar`, OpenAPI na `/openapi/v1.json`.
 
-Mailovi idu preko Azure Communication Services (`Infrastructure/Email`) kad je postavljen `Email:ConnectionString`; bez njega se samo ispisuju u log, s linkovima za potvrdu e-maila, reset lozinke i pozivnice. Videi idu na Azure Blob (`Infrastructure/Storage`) kad je postavljen `Storage:ConnectionString`: blob se zove po GUID-u, preglednik uploada i gleda preko SAS linkova (upload 30 min, gledanje 60 min), a API kod pokretanja stvori container i Blob CORS pravilo za `Cors:AllowedOrigins`. Bez connection stringa upload linkovi su lažni i svaki video se smatra uploadanim. Push obavijesti su za sada stub i ispisuju se u log.
+Mailovi idu preko Azure Communication Services (`Infrastructure/Email`) kad je postavljen `Email:ConnectionString`; bez njega se samo ispisuju u log, s linkovima za potvrdu e-maila, reset lozinke i pozivnice. Videi idu na Azure Blob (`Infrastructure/Storage`) kad je postavljen `Storage:ConnectionString`: blob se zove po GUID-u, preglednik uploada i gleda preko SAS linkova (upload 30 min, gledanje 60 min), a API kod pokretanja stvori container i Blob CORS pravilo za `Cors:AllowedOrigins`. Bez connection stringa upload linkovi su lažni i svaki video se smatra uploadanim. Push obavijesti idu Web Pushom (`Infrastructure/Push`, biblioteka `Lib.Net.Http.WebPush`) kad su postavljeni `Push:PublicKey` i `Push:PrivateKey`; bez njih se ispisuju u log. Lokalni par ključeva: `npx web-push generate-vapid-keys`, javni ključ ide i u `web/src/environments/environment.development.ts` (`vapidPublicKey`); push lokalno radi samo s `ng build` + posluživanjem builda, jer `ng serve` nema service worker.
 
 Nova migracija:
 
@@ -99,7 +99,7 @@ Sve se sprema i računa u UTC-u. Tjedan i svaki dan izazova spremaju se kao UTC 
 
 ## Pozadinski posao
 
-`WeekLifecycleWorker` svakih nekoliko minuta (u Developmentu svake minute) pokreće `IWeekLifecycleService`: pokreće zakazane tjedne, briše nedovršene uploade, nakon zatvaranja glasanja donosi konačnu presudu i dodjeljuje bodove, a nakon zadnjeg dana završava tjedan s bonusima i proglašava pobjednika. Kasnije se može preseliti u Azure Function s Timer triggerom.
+`WeekLifecycleWorker` svakih nekoliko minuta (u Developmentu svake minute) pokreće `IWeekLifecycleService`: pokreće zakazane tjedne, briše nedovršene uploade, nakon zatvaranja glasanja donosi konačnu presudu i dodjeljuje bodove, a nakon zadnjeg dana završava tjedan s bonusima i proglašava pobjednika. Isti worker zatim pokreće `IDailyReminderService`: za aktivne tjedne šalje jutarnji podsjetnik u vrijeme iz profila (u zoni korisnika; prvi dan „Krenulo je!“) i večernji u `GameRules:EveningReminderTime` onima koji još nisu predali. Što je poslano pamti se po članu (`group_member.last_reminder_on`, `last_evening_reminder_on`), pa svatko dobije najviše po jedan od svakog dnevno. `PushDeliveryWorker` šalje obavijesti iz reda u memoriji. Kasnije se sve može preseliti u Azure Function s Timer triggerom.
 
 ## Pravila igre
 
@@ -107,5 +107,4 @@ Sva pravila su u sekciji `GameRules` u `appsettings.json` (bodovi, bonusi, rok z
 
 ## Što slijedi
 
-1. Web Push obavijesti (VAPID) i jutarnji/večernji podsjetnici.
-2. AI provjera videa na serveru (Azure Function, Blob trigger).
+1. AI provjera videa na serveru (Azure Function, Blob trigger).

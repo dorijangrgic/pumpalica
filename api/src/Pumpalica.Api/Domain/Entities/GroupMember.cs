@@ -12,6 +12,12 @@ public class GroupMember
     public DateTime JoinedAt { get; set; }
     public DateTime? LeftAt { get; set; }
 
+    /// <summary>Challenge day (group calendar) of the last morning reminder push.</summary>
+    public DateOnly? LastReminderOn { get; set; }
+
+    /// <summary>Challenge day (group calendar) of the last evening "still time" push.</summary>
+    public DateOnly? LastEveningReminderOn { get; set; }
+
     public bool IsActive => LeftAt is null;
 
     public bool IsAdmin => IsActive && Role == GroupRole.Admin;
