@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using System.Globalization;
 using System.Text.Json;
+using Pumpalica.Api.Common.Identity;
 
 namespace Pumpalica.Api.Common;
 
@@ -11,7 +12,7 @@ namespace Pumpalica.Api.Common;
 /// as a local time in the caller's time zone. So nothing below the API layer ever sees a non-UTC time,
 /// and values read from the database (kind Unspecified) are treated as UTC.
 /// </summary>
-internal sealed class UserTimeZoneDateTimeConverter(IUserTimeZone userTimeZone) : JsonConverter<DateTime>
+internal sealed class UserTimeZoneDateTimeConverter(ICurrentUser currentUser) : JsonConverter<DateTime>
 {
     public override DateTime Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
@@ -27,7 +28,7 @@ internal sealed class UserTimeZoneDateTimeConverter(IUserTimeZone userTimeZone) 
             {
                 DateTimeKind.Utc => value,
                 DateTimeKind.Local => value.ToUniversalTime(),
-                _ => TimeZoneInfo.ConvertTimeToUtc(value, userTimeZone.Current)
+                _ => TimeZoneInfo.ConvertTimeToUtc(value, currentUser.TimeZone)
             };
         }
         catch (ArgumentException)
@@ -40,6 +41,6 @@ internal sealed class UserTimeZoneDateTimeConverter(IUserTimeZone userTimeZone) 
     public override void Write(Utf8JsonWriter writer, DateTime value, JsonSerializerOptions options)
     {
         var utc = value.Kind == DateTimeKind.Utc ? value : DateTime.SpecifyKind(value, DateTimeKind.Utc);
-        writer.WriteStringValue(TimeZoneInfo.ConvertTime(new DateTimeOffset(utc), userTimeZone.Current));
+        writer.WriteStringValue(TimeZoneInfo.ConvertTime(new DateTimeOffset(utc), currentUser.TimeZone));
     }
 }

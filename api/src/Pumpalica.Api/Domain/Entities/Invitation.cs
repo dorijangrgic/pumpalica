@@ -2,6 +2,20 @@ namespace Pumpalica.Api.Domain.Entities;
 
 public class Invitation
 {
+    private Invitation()
+    {
+    }
+
+    public static Invitation Create(int groupId, string email, string tokenHash, int invitedById, DateTime createdAt, DateTime expiresAt) => new()
+    {
+        GroupId = groupId,
+        Email = email,
+        TokenHash = tokenHash,
+        InvitedById = invitedById,
+        CreatedAt = createdAt,
+        ExpiresAt = expiresAt
+    };
+
     public int Id { get; set; }
     public int GroupId { get; set; }
     public Group Group { get; set; } = null!;

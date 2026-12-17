@@ -10,5 +10,3 @@ public interface IVideoStorage
 
     Task DeleteAsync(Guid videoId, CancellationToken cancellationToken = default);
 }
-
-public sealed record SignedUrl(Uri Url, DateTime ExpiresAt);

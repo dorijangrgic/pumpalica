@@ -1,37 +1,36 @@
 using Pumpalica.Api.Common;
+using Pumpalica.Api.Common.Identity;
 using Pumpalica.Api.Domain.Common;
 using Pumpalica.Api.Domain.Entities;
 using Pumpalica.Api.Domain.Enums;
 using Pumpalica.Api.Domain.Rules;
+using Pumpalica.Api.Features.Leaderboards.Get;
+using Pumpalica.Api.Features.Leaderboards.Shared;
 
 namespace Pumpalica.Api.Features.Leaderboards;
-
-public interface ILeaderboardService
-{
-    Task<Result<LeaderboardResponse>> GetAsync(int userId, int groupId, LeaderboardPeriod period, CancellationToken cancellationToken);
-}
 
 internal sealed class LeaderboardService(
     ILeaderboardRepository repository,
     IMembershipRepository memberships,
+    ICurrentUser currentUser,
     TimeProvider timeProvider) : ILeaderboardService
 {
-    public async Task<Result<LeaderboardResponse>> GetAsync(int userId, int groupId, LeaderboardPeriod period, CancellationToken cancellationToken)
+    public async Task<Result<LeaderboardResponse>> GetAsync(int groupId, LeaderboardPeriod period, CancellationToken cancellationToken)
     {
-        var groupResult = await repository.GetGroupAsync(groupId, cancellationToken);
-        if (groupResult.IsFailure)
+        var group = await repository.GetGroupReadOnlyAsync(groupId, cancellationToken);
+        if (group is null)
         {
-            return groupResult.Error;
+            return CommonErrors.GroupNotFound;
         }
 
-        if (await memberships.GetActiveAsync(groupId, userId, cancellationToken) is null)
+        if (await memberships.GetActiveReadOnlyAsync(groupId, currentUser.Id, cancellationToken) is null)
         {
             return CommonErrors.NotGroupMember;
         }
 
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
-        var (from, to, points) = await GetPointsAsync(groupResult.Value, period, utcNow, cancellationToken);
-        var members = await repository.GetActiveMembersAsync(groupId, cancellationToken);
+        var (from, to, points) = await GetPointsAsync(group, period, utcNow, cancellationToken);
+        var members = await repository.GetActiveMembersReadOnlyAsync(groupId, cancellationToken);
         var weeksWon = await CountWeeksWonAsync(groupId, cancellationToken);
         var streaks = await CalculateStreaksAsync(groupId, utcNow, cancellationToken);
         var pointsByUser = points.ToDictionary(p => p.UserId, p => p.Points);
@@ -70,7 +69,7 @@ internal sealed class LeaderboardService(
         switch (period)
         {
             case LeaderboardPeriod.Week:
-                var week = await repository.GetCurrentOrLastFinishedWeekAsync(group.Id, cancellationToken);
+                var week = await repository.GetCurrentOrLastFinishedWeekReadOnlyAsync(group.Id, cancellationToken);
                 return week is null
                     ? (null, null, [])
                     : (week.StartsAt, week.EndsAt, await repository.SumPointsForWeekAsync(week.Id, cancellationToken));

@@ -7,5 +7,3 @@ public interface ISecureTokenGenerator
 
     string Hash(string token);
 }
-
-public sealed record SecureToken(string Value, string Hash);

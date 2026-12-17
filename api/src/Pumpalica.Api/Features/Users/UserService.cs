@@ -1,39 +1,34 @@
 using Pumpalica.Api.Common;
 using Pumpalica.Api.Common.Abstractions;
-using Pumpalica.Api.Features.Auth;
+using Pumpalica.Api.Common.Identity;
 using Pumpalica.Api.Domain.Common;
-using Pumpalica.Api.Domain.Entities;
+using Pumpalica.Api.Features.Auth;
+using Pumpalica.Api.Features.Users.Lookup;
+using Pumpalica.Api.Features.Users.Shared;
+using Pumpalica.Api.Features.Users.UpdateProfile;
 
 namespace Pumpalica.Api.Features.Users;
 
-public interface IUserService
+internal sealed class UserService(IUserRepository repository, IUnitOfWork unitOfWork, ICurrentUser currentUser) : IUserService
 {
-    Task<Result<UserProfileResponse>> GetProfileAsync(int userId, CancellationToken cancellationToken);
-    Task<Result<UserProfileResponse>> UpdateProfileAsync(int userId, UpdateProfileRequest request, CancellationToken cancellationToken);
-    Task<Result<UserLookupResponse>> LookupAsync(string username, CancellationToken cancellationToken);
-}
-
-internal sealed class UserService(IUserRepository repository, IUnitOfWork unitOfWork) : IUserService
-{
-    public async Task<Result<UserProfileResponse>> GetProfileAsync(int userId, CancellationToken cancellationToken)
+    public async Task<Result<UserProfileResponse>> GetProfileAsync(CancellationToken cancellationToken)
     {
-        var userResult = await repository.GetByIdAsync(userId, cancellationToken);
-        return userResult.IsSuccess ? ToResponse(userResult.Value) : userResult.Error;
+        var user = await repository.GetByIdReadOnlyAsync(currentUser.Id, cancellationToken);
+        return user is null ? CommonErrors.UserNotFound : UserProfileResponse.From(user);
     }
 
-    public async Task<Result<UserProfileResponse>> UpdateProfileAsync(int userId, UpdateProfileRequest request, CancellationToken cancellationToken)
+    public async Task<Result<UserProfileResponse>> UpdateProfileAsync(UpdateProfileRequest request, CancellationToken cancellationToken)
     {
-        var userResult = await repository.GetByIdAsync(userId, cancellationToken);
-        if (userResult.IsFailure)
+        var user = await repository.GetByIdAsync(currentUser.Id, cancellationToken);
+        if (user is null)
         {
-            return userResult.Error;
+            return CommonErrors.UserNotFound;
         }
 
-        var user = userResult.Value;
         if (request.Username is not null)
         {
             var username = Text.NormalizeUsername(request.Username);
-            if (await repository.UsernameTakenAsync(username, userId, cancellationToken))
+            if (await repository.UsernameTakenAsync(username, user.Id, cancellationToken))
             {
                 return AuthErrors.UsernameTaken;
             }
@@ -45,15 +40,12 @@ internal sealed class UserService(IUserRepository repository, IUnitOfWork unitOf
         user.ReminderTime = request.ReminderTime ?? user.ReminderTime;
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return ToResponse(user);
+        return UserProfileResponse.From(user);
     }
 
     public async Task<Result<UserLookupResponse>> LookupAsync(string username, CancellationToken cancellationToken)
     {
-        var userResult = await repository.GetByUsernameAsync(Text.NormalizeUsername(username), cancellationToken);
-        return userResult.IsSuccess ? new UserLookupResponse(userResult.Value.Id, userResult.Value.Username) : userResult.Error;
+        var user = await repository.GetByUsernameReadOnlyAsync(Text.NormalizeUsername(username), cancellationToken);
+        return user is null ? CommonErrors.UserNotFound : UserLookupResponse.From(user);
     }
-
-    private static UserProfileResponse ToResponse(User user) =>
-        new(user.Id, user.Email, user.Username, user.EmailConfirmed, user.TimeZone, user.ReminderTime);
 }

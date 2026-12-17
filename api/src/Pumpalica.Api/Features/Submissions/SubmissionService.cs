@@ -1,22 +1,18 @@
 using Microsoft.Extensions.Options;
-using Pumpalica.Api.Common.Abstractions;
 using Pumpalica.Api.Common;
+using Pumpalica.Api.Common.Abstractions;
+using Pumpalica.Api.Common.Identity;
 using Pumpalica.Api.Domain.Common;
 using Pumpalica.Api.Domain.Entities;
 using Pumpalica.Api.Domain.Enums;
 using Pumpalica.Api.Domain.Rules;
+using Pumpalica.Api.Features.Submissions.CastVote;
+using Pumpalica.Api.Features.Submissions.Confirm;
+using Pumpalica.Api.Features.Submissions.CreateUpload;
+using Pumpalica.Api.Features.Submissions.Shared;
+using Pumpalica.Api.Features.Submissions.GetVideoUrl;
 
 namespace Pumpalica.Api.Features.Submissions;
-
-public interface ISubmissionService
-{
-    Task<Result<UploadTicketResponse>> CreateUploadAsync(int userId, int challengeId, CancellationToken cancellationToken);
-    Task<Result<SubmissionResponse>> ConfirmAsync(int userId, int submissionId, ConfirmSubmissionRequest request, CancellationToken cancellationToken);
-    Task<Result<SubmissionResponse>> GetAsync(int userId, int submissionId, CancellationToken cancellationToken);
-    Task<Result<VideoUrlResponse>> GetVideoUrlAsync(int userId, int submissionId, CancellationToken cancellationToken);
-    Task<Result<IReadOnlyList<SubmissionResponse>>> GetToReviewAsync(int userId, int groupId, CancellationToken cancellationToken);
-    Task<Result<SubmissionResponse>> VoteAsync(int userId, int submissionId, VoteRequest request, CancellationToken cancellationToken);
-}
 
 internal sealed class SubmissionService(
     ISubmissionRepository repository,
@@ -24,6 +20,7 @@ internal sealed class SubmissionService(
     IUnitOfWork unitOfWork,
     IVideoStorage videoStorage,
     INotificationPublisher notifications,
+    ICurrentUser currentUser,
     IOptions<GameRules> gameRules,
     TimeProvider timeProvider,
     ILogger<SubmissionService> logger) : ISubmissionService
@@ -32,15 +29,15 @@ internal sealed class SubmissionService(
 
     private DateTime UtcNow => timeProvider.GetUtcNow().UtcDateTime;
 
-    public async Task<Result<UploadTicketResponse>> CreateUploadAsync(int userId, int challengeId, CancellationToken cancellationToken)
+    public async Task<Result<UploadTicketResponse>> CreateUploadAsync(int challengeId, CancellationToken cancellationToken)
     {
-        var challengeResult = await repository.GetChallengeAsync(challengeId, cancellationToken);
-        if (challengeResult.IsFailure)
+        var userId = currentUser.Id;
+        var challenge = await repository.GetChallengeReadOnlyAsync(challengeId, cancellationToken);
+        if (challenge is null)
         {
-            return challengeResult.Error;
+            return SubmissionErrors.ChallengeNotFound;
         }
 
-        var challenge = challengeResult.Value;
         var canSubmit = await CheckCanSubmitAsync(userId, challenge, cancellationToken);
         if (canSubmit.IsFailure)
         {
@@ -50,13 +47,7 @@ internal sealed class SubmissionService(
         var submission = await repository.GetForUserAsync(challengeId, userId, cancellationToken);
         if (submission is null)
         {
-            submission = new Submission
-            {
-                ChallengeId = challengeId,
-                UserId = userId,
-                Status = SubmissionStatus.AwaitingUpload,
-                CreatedAt = UtcNow
-            };
+            submission = Submission.Create(challengeId, userId, UtcNow);
             repository.Add(submission);
         }
 
@@ -66,19 +57,19 @@ internal sealed class SubmissionService(
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await DeleteVideoAsync(abandonedVideoId);
 
-        var uploadUrl = videoStorage.CreateUploadUrl(submission.PendingVideoId.Value);
-        return new UploadTicketResponse(submission.Id, submission.PendingVideoId.Value, uploadUrl.Url, uploadUrl.ExpiresAt);
+        var videoId = submission.PendingVideoId.Value;
+        return UploadTicketResponse.Create(submission.Id, videoId, videoStorage.CreateUploadUrl(videoId));
     }
 
-    public async Task<Result<SubmissionResponse>> ConfirmAsync(int userId, int submissionId, ConfirmSubmissionRequest request, CancellationToken cancellationToken)
+    public async Task<Result<SubmissionResponse>> ConfirmAsync(int submissionId, ConfirmSubmissionRequest request, CancellationToken cancellationToken)
     {
-        var submissionResult = await repository.GetAsync(submissionId, cancellationToken);
-        if (submissionResult.IsFailure || submissionResult.Value.UserId != userId)
+        var userId = currentUser.Id;
+        var submission = await repository.GetWithDetailsAsync(submissionId, cancellationToken);
+        if (submission is null || submission.UserId != userId)
         {
             return SubmissionErrors.NotFound;
         }
 
-        var submission = submissionResult.Value;
         var canSubmit = await CheckCanSubmitAsync(userId, submission.Challenge, cancellationToken);
         if (canSubmit.IsFailure)
         {
@@ -122,15 +113,17 @@ internal sealed class SubmissionService(
         return ToResponse(submission, userId);
     }
 
-    public async Task<Result<SubmissionResponse>> GetAsync(int userId, int submissionId, CancellationToken cancellationToken)
+    public async Task<Result<SubmissionResponse>> GetAsync(int submissionId, CancellationToken cancellationToken)
     {
-        var submissionResult = await GetVisibleSubmissionAsync(userId, submissionId, cancellationToken);
+        var userId = currentUser.Id;
+        var submissionResult = await EnsureVisibleAsync(await repository.GetWithDetailsReadOnlyAsync(submissionId, cancellationToken), userId, cancellationToken);
         return submissionResult.IsSuccess ? ToResponse(submissionResult.Value, userId) : submissionResult.Error;
     }
 
-    public async Task<Result<VideoUrlResponse>> GetVideoUrlAsync(int userId, int submissionId, CancellationToken cancellationToken)
+    public async Task<Result<VideoUrlResponse>> GetVideoUrlAsync(int submissionId, CancellationToken cancellationToken)
     {
-        var submissionResult = await GetVisibleSubmissionAsync(userId, submissionId, cancellationToken);
+        var userId = currentUser.Id;
+        var submissionResult = await EnsureVisibleAsync(await repository.GetWithDetailsReadOnlyAsync(submissionId, cancellationToken), userId, cancellationToken);
         if (submissionResult.IsFailure)
         {
             return submissionResult.Error;
@@ -141,18 +134,18 @@ internal sealed class SubmissionService(
             return SubmissionErrors.NoVideo;
         }
 
-        var readUrl = videoStorage.CreateReadUrl(videoId);
-        return new VideoUrlResponse(readUrl.Url, readUrl.ExpiresAt);
+        return VideoUrlResponse.From(videoStorage.CreateReadUrl(videoId));
     }
 
-    public async Task<Result<IReadOnlyList<SubmissionResponse>>> GetToReviewAsync(int userId, int groupId, CancellationToken cancellationToken)
+    public async Task<Result<IReadOnlyList<SubmissionResponse>>> GetToReviewAsync(int groupId, CancellationToken cancellationToken)
     {
-        if (await memberships.GetActiveAsync(groupId, userId, cancellationToken) is null)
+        var userId = currentUser.Id;
+        if (await memberships.GetActiveReadOnlyAsync(groupId, userId, cancellationToken) is null)
         {
             return CommonErrors.NotGroupMember;
         }
 
-        var submissions = await repository.GetToReviewAsync(groupId, userId, cancellationToken);
+        var submissions = await repository.GetToReviewReadOnlyAsync(groupId, userId, cancellationToken);
         IReadOnlyList<SubmissionResponse> response = submissions
             .Where(s => UtcNow < VotingClosesAt(s))
             .OrderBy(s => s.SubmittedAt)
@@ -161,9 +154,10 @@ internal sealed class SubmissionService(
         return Result.Success(response);
     }
 
-    public async Task<Result<SubmissionResponse>> VoteAsync(int userId, int submissionId, VoteRequest request, CancellationToken cancellationToken)
+    public async Task<Result<SubmissionResponse>> VoteAsync(int submissionId, VoteRequest request, CancellationToken cancellationToken)
     {
-        var submissionResult = await GetVisibleSubmissionAsync(userId, submissionId, cancellationToken);
+        var userId = currentUser.Id;
+        var submissionResult = await EnsureVisibleAsync(await repository.GetWithDetailsAsync(submissionId, cancellationToken), userId, cancellationToken);
         if (submissionResult.IsFailure)
         {
             return submissionResult.Error;
@@ -183,12 +177,13 @@ internal sealed class SubmissionService(
         var vote = submission.Votes.SingleOrDefault(v => v.VoterId == userId);
         if (vote is null)
         {
-            vote = new Vote { SubmissionId = submission.Id, VoterId = userId, CreatedAt = UtcNow };
-            submission.Votes.Add(vote);
+            submission.Votes.Add(Vote.Create(submission.Id, userId, request.IsPass, UtcNow));
         }
-
-        vote.IsPass = request.IsPass;
-        vote.UpdatedAt = UtcNow;
+        else
+        {
+            vote.IsPass = request.IsPass;
+            vote.UpdatedAt = UtcNow;
+        }
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return ToResponse(submission, userId);
@@ -197,7 +192,7 @@ internal sealed class SubmissionService(
     private async Task<Result> CheckCanSubmitAsync(int userId, Challenge challenge, CancellationToken cancellationToken)
     {
         var week = challenge.Week;
-        if (await memberships.GetActiveAsync(week.GroupId, userId, cancellationToken) is null)
+        if (await memberships.GetActiveReadOnlyAsync(week.GroupId, userId, cancellationToken) is null)
         {
             return CommonErrors.NotGroupMember;
         }
@@ -215,21 +210,20 @@ internal sealed class SubmissionService(
         return challenge.Contains(UtcNow) ? Result.Success() : SubmissionErrors.NotToday;
     }
 
-    private async Task<Result<Submission>> GetVisibleSubmissionAsync(int userId, int submissionId, CancellationToken cancellationToken)
+    /// <summary>The submission, if it exists, the user is in its group and (unless it is theirs) its video was sent.</summary>
+    private async Task<Result<Submission>> EnsureVisibleAsync(Submission? submission, int userId, CancellationToken cancellationToken)
     {
-        var submissionResult = await repository.GetAsync(submissionId, cancellationToken);
-        if (submissionResult.IsFailure)
+        if (submission is null)
         {
-            return submissionResult.Error;
+            return SubmissionErrors.NotFound;
         }
 
-        var submission = submissionResult.Value;
         if (submission.Status == SubmissionStatus.AwaitingUpload && submission.UserId != userId)
         {
             return SubmissionErrors.NotFound;
         }
 
-        return await memberships.GetActiveAsync(submission.Challenge.Week.GroupId, userId, cancellationToken) is null
+        return await memberships.GetActiveReadOnlyAsync(submission.Challenge.Week.GroupId, userId, cancellationToken) is null
             ? CommonErrors.NotGroupMember
             : submission;
     }
@@ -266,26 +260,6 @@ internal sealed class SubmissionService(
     private DateTime VotingClosesAt(Submission submission) =>
         SubmissionRules.VotingClosesAt(submission.Challenge, _rules);
 
-    private SubmissionResponse ToResponse(Submission submission, int userId)
-    {
-        var challenge = submission.Challenge;
-        return new SubmissionResponse(
-            submission.Id,
-            challenge.Id,
-            submission.UserId,
-            submission.User.Username,
-            challenge.StartsAt,
-            challenge.Title,
-            challenge.Target,
-            challenge.Unit,
-            submission.Status,
-            submission.SubmittedAt,
-            submission.AiResult,
-            submission.AiVerdict,
-            submission.FinalVerdict,
-            submission.Votes.Count(v => v.IsPass),
-            submission.Votes.Count(v => !v.IsPass),
-            submission.Votes.SingleOrDefault(v => v.VoterId == userId)?.IsPass,
-            VotingClosesAt(submission));
-    }
+    private SubmissionResponse ToResponse(Submission submission, int viewerId) =>
+        SubmissionResponse.From(submission, viewerId, VotingClosesAt(submission));
 }

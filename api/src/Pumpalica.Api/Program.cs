@@ -29,7 +29,7 @@ if (app.Environment.IsDevelopment())
 await app.MigrateDatabaseAsync();
 
 app.UseHttpsRedirection();
-app.UseCors(ApiServiceCollectionExtensions.CorsPolicy);
+app.UseCors(ApiSetup.CorsPolicy);
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

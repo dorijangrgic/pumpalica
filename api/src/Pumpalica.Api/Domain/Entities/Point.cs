@@ -5,6 +5,23 @@ namespace Pumpalica.Api.Domain.Entities;
 /// <summary>A single award of points. Every leaderboard is a SUM over these rows.</summary>
 public class Point
 {
+    private Point()
+    {
+    }
+
+    public static Point Create(
+        int userId, int groupId, int weekId, int? submissionId, DateTime earnedAt, int amount, PointReason reason, DateTime createdAt) => new()
+    {
+        UserId = userId,
+        GroupId = groupId,
+        WeekId = weekId,
+        SubmissionId = submissionId,
+        EarnedAt = earnedAt,
+        Amount = amount,
+        Reason = reason,
+        CreatedAt = createdAt
+    };
+
     public int Id { get; set; }
     public int UserId { get; set; }
     public User User { get; set; } = null!;

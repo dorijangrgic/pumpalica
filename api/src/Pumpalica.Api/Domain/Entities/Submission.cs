@@ -4,6 +4,19 @@ namespace Pumpalica.Api.Domain.Entities;
 
 public class Submission
 {
+    private Submission()
+    {
+    }
+
+    /// <summary>A submission waiting for its video.</summary>
+    public static Submission Create(int challengeId, int userId, DateTime createdAt) => new()
+    {
+        ChallengeId = challengeId,
+        UserId = userId,
+        Status = SubmissionStatus.AwaitingUpload,
+        CreatedAt = createdAt
+    };
+
     public int Id { get; set; }
     public int ChallengeId { get; set; }
     public Challenge Challenge { get; set; } = null!;
