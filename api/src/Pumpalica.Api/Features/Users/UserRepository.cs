@@ -12,4 +12,12 @@ internal sealed class UserRepository(PumpalicaDbContext db) : IUserRepository
         await db.Set<User>().AsTracking().SingleOrDefaultAsync(u => u.Id == userId, cancellationToken) is { } user
             ? user
             : CommonErrors.UserNotFound;
+
+    public async Task<Result<User>> GetByUsernameAsync(string username, CancellationToken cancellationToken = default) =>
+        await db.Set<User>().SingleOrDefaultAsync(u => u.Username == username, cancellationToken) is { } user
+            ? user
+            : CommonErrors.UserNotFound;
+
+    public Task<bool> UsernameTakenAsync(string username, int exceptUserId, CancellationToken cancellationToken = default) =>
+        db.Set<User>().AnyAsync(u => u.Username == username && u.Id != exceptUserId, cancellationToken);
 }

@@ -89,9 +89,9 @@ import { Spinner } from '../../shared/spinner';
         <ul class="mt-1">
           @for (m of g.members; track m.userId) {
             <li class="flex items-center gap-3 py-2.5">
-              <app-avatar [userId]="m.userId" [name]="m.nickname" [size]="36" />
+              <app-avatar [userId]="m.userId" [name]="m.username" [size]="36" />
               <span class="flex-1 text-[15px] font-medium">{{
-                m.userId === auth.profile()?.id ? 'Ti' : m.nickname
+                m.userId === auth.profile()?.id ? 'Ti' : m.username
               }}</span>
               @if (m.role === 'Admin') {
                 <span class="rounded-md bg-chip px-2 py-0.5 text-xs font-semibold text-muted"
@@ -102,7 +102,7 @@ import { Spinner } from '../../shared/spinner';
                 <button
                   type="button"
                   class="flex size-9 items-center justify-center rounded-full text-muted hover:bg-chip hover:text-fail"
-                  [attr.aria-label]="'Izbaci ' + m.nickname"
+                  [attr.aria-label]="'Izbaci ' + m.username"
                   (click)="remove(g, m)"
                 >
                   <app-icon name="x" [size]="18" />
@@ -114,19 +114,25 @@ import { Spinner } from '../../shared/spinner';
 
         <form class="mt-3 flex flex-col gap-2.5" (ngSubmit)="invite(g)">
           <label class="field"
-            >Pozovi e-mailom
+            >Dodaj korisničkim imenom ili pozovi e-mailom
             <input
               class="input"
-              type="email"
+              type="text"
               name="inviteEmail"
-              placeholder="prijatelj@primjer.hr"
+              placeholder="ivana ili prijatelj@primjer.hr"
               autocomplete="off"
+              autocapitalize="none"
+              spellcheck="false"
               required
               [(ngModel)]="inviteEmail"
             />
           </label>
           <button type="submit" class="btn-outline" [disabled]="inviting() || !inviteEmail.trim()">
-            <app-icon name="mail" [size]="20" /> Pošalji pozivnicu
+            @if (inviteEmail.includes('@')) {
+              <app-icon name="mail" [size]="20" /> Pošalji pozivnicu
+            } @else {
+              <app-icon name="plus" [size]="20" /> Dodaj u grupu
+            }
           </button>
           @if (inviteNote()) {
             <p class="text-sm font-medium text-pass" role="status">{{ inviteNote() }}</p>
@@ -222,10 +228,16 @@ export class Group {
     this.error.set(null);
     this.inviteNote.set(null);
     try {
-      await this.api.invite(g.id, email);
-      this.inviteEmail = '';
-      this.inviteNote.set(`Pozivnica je poslana na ${email}.`);
-      this.invitations.set(await this.api.getPendingInvitations(g.id));
+      if (email.includes('@')) {
+        await this.api.invite(g.id, email);
+        this.inviteEmail = '';
+        this.inviteNote.set(`Pozivnica je poslana na ${email}.`);
+        this.invitations.set(await this.api.getPendingInvitations(g.id));
+      } else {
+        this.details.set(await this.api.addMembers(g.id, [email]));
+        this.inviteEmail = '';
+        this.inviteNote.set(`${email} je dodan/a u grupu.`);
+      }
     } catch (e) {
       this.error.set(errorMessage(e));
     } finally {
@@ -234,7 +246,7 @@ export class Group {
   }
 
   protected async remove(g: GroupDetails, m: GroupMember): Promise<void> {
-    if (!confirm(`Izbaciti ${m.nickname} iz grupe?`)) {
+    if (!confirm(`Izbaciti ${m.username} iz grupe?`)) {
       return;
     }
     try {

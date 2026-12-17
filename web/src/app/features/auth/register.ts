@@ -30,16 +30,16 @@ import { safeReturnUrl } from './login';
           />
         </label>
         <label class="field"
-          >Nadimak
+          >Korisničko ime
           <input
             class="input"
             type="text"
-            name="nickname"
-            autocomplete="nickname"
+            name="username"
+            autocomplete="username"
             minlength="3"
             maxlength="20"
             required
-            [(ngModel)]="nickname"
+            [(ngModel)]="username"
           />
         </label>
         <label class="field"
@@ -84,7 +84,7 @@ export class Register implements OnInit {
   readonly email = input<string>('');
 
   protected emailValue = '';
-  protected nickname = '';
+  protected username = '';
   protected password = '';
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -99,7 +99,7 @@ export class Register implements OnInit {
     try {
       await this.auth.register({
         email: this.emailValue.trim(),
-        nickname: this.nickname.trim(),
+        username: this.username.trim(),
         password: this.password,
       });
       await this.router.navigateByUrl(safeReturnUrl(this.povratak()));

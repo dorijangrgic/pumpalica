@@ -30,7 +30,7 @@ internal sealed class JwtAccessTokenProvider(IOptions<JwtOptions> options, TimeP
             [
                 new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
                 new Claim(JwtRegisteredClaimNames.Email, user.Email),
-                new Claim(JwtRegisteredClaimNames.Nickname, user.Nickname),
+                new Claim(JwtRegisteredClaimNames.PreferredUsername, user.Username),
                 new Claim(PumpalicaClaims.TimeZone, user.TimeZone),
                 new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
             ])

@@ -57,7 +57,7 @@ interface PodiumPlace {
               <div class="flex flex-1 flex-col items-center gap-2">
                 <app-avatar
                   [userId]="p.standing.userId"
-                  [name]="p.standing.nickname"
+                  [name]="p.standing.username"
                   [size]="p.first ? 56 : 48"
                 />
                 <div class="max-w-full truncate text-[15px] font-semibold">
@@ -116,7 +116,7 @@ interface PodiumPlace {
               @for (s of rest(); track s.userId) {
                 <li class="flex items-center gap-3 py-2">
                   <span class="w-5 text-sm font-bold text-muted">{{ s.rank }}</span>
-                  <app-avatar [userId]="s.userId" [name]="s.nickname" [size]="32" />
+                  <app-avatar [userId]="s.userId" [name]="s.username" [size]="32" />
                   <span class="flex-1 text-[15px] font-medium">{{ nameOf(s) }}</span>
                   <span class="text-sm text-muted">{{ pointsLabel(s.points) }}</span>
                 </li>
@@ -166,7 +166,7 @@ export class Results implements OnInit {
     if (winners.length > 1) return `Pobjednici: ${winners.map((w) => this.nameOf(w)).join(', ')}`;
     return winners[0].userId === this.auth.profile()?.id
       ? 'Pobijedio/la si!'
-      : `${winners[0].nickname} je pobijedio/la!`;
+      : `${winners[0].username} je pobijedio/la!`;
   });
 
   protected readonly subline = computed(() => {
@@ -212,7 +212,7 @@ export class Results implements OnInit {
   }
 
   protected nameOf(s: WeekStanding): string {
-    return s.userId === this.auth.profile()?.id ? 'Ti' : s.nickname;
+    return s.userId === this.auth.profile()?.id ? 'Ti' : s.username;
   }
 
   protected pointsLabel(n: number): string {

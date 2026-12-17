@@ -239,7 +239,7 @@ internal sealed class SubmissionService(
         var recipients = (await memberships.GetActiveMemberIdsAsync(groupId, cancellationToken))
             .Where(id => id != submission.UserId)
             .ToList();
-        var message = Notifications.Submitted(groupId, submission.User.Nickname, challenge.Title, challenge.Target, Notifications.UnitLabel(challenge.Unit));
+        var message = Notifications.Submitted(groupId, submission.User.Username, challenge.Title, challenge.Target, Notifications.UnitLabel(challenge.Unit));
         await notifications.PublishAsync(recipients, message, cancellationToken);
     }
 
@@ -253,7 +253,7 @@ internal sealed class SubmissionService(
             submission.Id,
             challenge.Id,
             submission.UserId,
-            submission.User.Nickname,
+            submission.User.Username,
             challenge.StartsAt,
             challenge.Title,
             challenge.Target,

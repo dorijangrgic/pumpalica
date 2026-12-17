@@ -35,7 +35,7 @@ import { Icon } from './icon';
       </button>
       @if (auth.profile(); as me) {
         <a routerLink="/profil" aria-label="Profil" class="rounded-full">
-          <app-avatar [userId]="me.id" [name]="me.nickname" [size]="40" />
+          <app-avatar [userId]="me.id" [name]="me.username" [size]="40" />
         </a>
       }
     </div>

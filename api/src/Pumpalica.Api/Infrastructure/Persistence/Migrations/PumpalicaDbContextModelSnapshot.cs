@@ -76,7 +76,7 @@ namespace Pumpalica.Api.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_challenge_week_id_day_index");
 
-                    b.ToTable("challenge");
+                    b.ToTable("challenge", (string)null);
                 });
 
             modelBuilder.Entity("Pumpalica.Api.Domain.Entities.Group", b =>
@@ -114,7 +114,7 @@ namespace Pumpalica.Api.Infrastructure.Persistence.Migrations
                     b.HasIndex("CreatedById")
                         .HasDatabaseName("ix_group_created_by_id");
 
-                    b.ToTable("group");
+                    b.ToTable("group", (string)null);
                 });
 
             modelBuilder.Entity("Pumpalica.Api.Domain.Entities.GroupMember", b =>
@@ -147,7 +147,7 @@ namespace Pumpalica.Api.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId")
                         .HasDatabaseName("ix_group_member_user_id");
 
-                    b.ToTable("group_member");
+                    b.ToTable("group_member", (string)null);
                 });
 
             modelBuilder.Entity("Pumpalica.Api.Domain.Entities.Invitation", b =>
@@ -208,7 +208,7 @@ namespace Pumpalica.Api.Infrastructure.Persistence.Migrations
                     b.HasIndex("GroupId", "Email")
                         .HasDatabaseName("ix_invitation_group_id_email");
 
-                    b.ToTable("invitation");
+                    b.ToTable("invitation", (string)null);
                 });
 
             modelBuilder.Entity("Pumpalica.Api.Domain.Entities.Point", b =>
@@ -269,7 +269,7 @@ namespace Pumpalica.Api.Infrastructure.Persistence.Migrations
                     b.HasIndex("GroupId", "EarnedAt")
                         .HasDatabaseName("ix_point_group_id_earned_at");
 
-                    b.ToTable("point");
+                    b.ToTable("point", (string)null);
                 });
 
             modelBuilder.Entity("Pumpalica.Api.Domain.Entities.PushSubscription", b =>
@@ -313,7 +313,7 @@ namespace Pumpalica.Api.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId")
                         .HasDatabaseName("ix_push_subscription_user_id");
 
-                    b.ToTable("push_subscription");
+                    b.ToTable("push_subscription", (string)null);
                 });
 
             modelBuilder.Entity("Pumpalica.Api.Domain.Entities.RefreshToken", b =>
@@ -357,7 +357,7 @@ namespace Pumpalica.Api.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId")
                         .HasDatabaseName("ix_refresh_token_user_id");
 
-                    b.ToTable("refresh_token");
+                    b.ToTable("refresh_token", (string)null);
                 });
 
             modelBuilder.Entity("Pumpalica.Api.Domain.Entities.Submission", b =>
@@ -435,7 +435,7 @@ namespace Pumpalica.Api.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_submission_challenge_id_user_id");
 
-                    b.ToTable("submission");
+                    b.ToTable("submission", (string)null);
                 });
 
             modelBuilder.Entity("Pumpalica.Api.Domain.Entities.User", b =>
@@ -461,12 +461,6 @@ namespace Pumpalica.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("bit")
                         .HasColumnName("email_confirmed");
 
-                    b.Property<string>("Nickname")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("nickname");
-
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -483,6 +477,12 @@ namespace Pumpalica.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(64)")
                         .HasColumnName("time_zone");
 
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("username");
+
                     b.HasKey("Id")
                         .HasName("pk_user");
 
@@ -490,7 +490,11 @@ namespace Pumpalica.Api.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_user_email");
 
-                    b.ToTable("user");
+                    b.HasIndex("Username")
+                        .IsUnique()
+                        .HasDatabaseName("ix_user_username");
+
+                    b.ToTable("user", (string)null);
                 });
 
             modelBuilder.Entity("Pumpalica.Api.Domain.Entities.UserToken", b =>
@@ -540,7 +544,7 @@ namespace Pumpalica.Api.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId")
                         .HasDatabaseName("ix_user_token_user_id");
 
-                    b.ToTable("user_token");
+                    b.ToTable("user_token", (string)null);
                 });
 
             modelBuilder.Entity("Pumpalica.Api.Domain.Entities.Vote", b =>
@@ -571,7 +575,7 @@ namespace Pumpalica.Api.Infrastructure.Persistence.Migrations
                     b.HasIndex("VoterId")
                         .HasDatabaseName("ix_vote_voter_id");
 
-                    b.ToTable("vote");
+                    b.ToTable("vote", (string)null);
                 });
 
             modelBuilder.Entity("Pumpalica.Api.Domain.Entities.Week", b =>
@@ -626,7 +630,7 @@ namespace Pumpalica.Api.Infrastructure.Persistence.Migrations
                     b.HasIndex("GroupId", "Status")
                         .HasDatabaseName("ix_week_group_id_status");
 
-                    b.ToTable("week");
+                    b.ToTable("week", (string)null);
                 });
 
             modelBuilder.Entity("Pumpalica.Api.Domain.Entities.Challenge", b =>

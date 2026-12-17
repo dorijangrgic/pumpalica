@@ -201,7 +201,9 @@ sequenceDiagram
     Q-->>K: Push „Tvoji čučnjevi su prošli ✅ +10“
 ```
 
-### Pozivnica u grupu
+### Nova grupa i pozivnica u grupu
+
+Grupa se može napraviti s postojećim korisnicima i/ili pozivnicama. Kod izrade (ili kasnije na ekranu grupe) upisuje se korisničko ime ili e-mail: korisničko ime odmah dodaje postojećeg korisnika u grupu (i dobije push „Ana te dodala u grupu“), a e-mail šalje pozivnicu kao u dijagramu ispod.
 
 ```mermaid
 flowchart TD
@@ -256,7 +258,7 @@ erDiagram
     user {
         int id PK
         string email UK
-        string nickname
+        string username UK "jedinstveno, bez obzira na velika/mala slova"
         string password_hash
         bool email_confirmed
         string timezone "IANA, npr. Europe/Zagreb"
@@ -343,11 +345,11 @@ erDiagram
     }
 ```
 
-Svi `datetime` stupci su u UTC-u (`datetime2`, vrijednosti s `Kind = Utc`). `group` je rezervirana riječ u SQL-u, pa je EF Core piše u uglatim zagradama. Indeksi potrebni od prvog dana: `point (group_id, earned_at)`, `submission (challenge_id, user_id)` i `invitation (token_hash)`.
+Svi `datetime` stupci su u UTC-u (`datetime2`); u bazu se nikad ne upisuje lokalno vrijeme jer se sve pretvara na granici API-ja (vidi niže). `group` je rezervirana riječ u SQL-u, pa je EF Core piše u uglatim zagradama. Indeksi potrebni od prvog dana: `point (group_id, earned_at)`, `submission (challenge_id, user_id)` i `invitation (token_hash)`.
 
 ## Vrijeme i vremenske zone
 
-- **Sve se sprema u UTC.** Svaki trenutak u bazi (`created_at`, `submitted_at`, `expires_at`, `finalized_at`...) je UTC, a API ih šalje u ISO 8601 formatu sa sufiksom `Z`.
+- **Sve se sprema u UTC.** Svaki trenutak u bazi (`created_at`, `submitted_at`, `expires_at`, `finalized_at`...) je UTC. Pretvorba se radi samo na granici API-ja, u JSON sloju: ulazno vrijeme s offsetom pretvara se u UTC, ono bez offseta tumači se u zoni korisnika (claim `tz` iz tokena) pa pretvara u UTC, a u odgovoru se svako vrijeme ispisuje u zoni korisnika s offsetom (npr. `2026-12-18T00:00:00+01:00`). EF Core zato nema poseban converter za datume.
 - **Korisnik nigdje ne upisuje datum.** Datumi nastaju na serveru, a početak tjedna autor bira među ponuđenim danima, pa nema ručnog unosa koji bi trebalo pretvarati.
 - **Prikaz je u zoni korisnika.** Web pretvara UTC u lokalno vrijeme preglednika, pa „do ponoći još 4 h“ uvijek odgovara satu na mobitelu.
 - **IANA zone na korisniku i grupi.** `user.timezone` (npr. `Europe/Zagreb`) se automatski uzima iz preglednika (`Intl.DateTimeFormat().resolvedOptions().timeZone`) i služi za podsjetnike. `group.timezone` određuje kad počinje i završava dan izazova za cijelu grupu, pa svi imaju isti rok.
@@ -388,7 +390,7 @@ pumpalica/
 ```mermaid
 flowchart LR
     PR["Push na main"] --> CHK{"Što se promijenilo?"}
-    CHK -- "api/**" --> BA["Build API-ja, SQL migracije,<br/>postavke iz secretsa, deploy na App Service"]
+    CHK -- "api/**" --> BA["Build API-ja, postavke iz secretsa,<br/>deploy na App Service<br/>(API sam primijeni migracije)"]
     CHK -- "web/**" --> BW["environment.ts iz secretsa,<br/>build PWA, deploy na Static Web Apps"]
 ```
 
@@ -396,7 +398,7 @@ flowchart LR
 
 Workflow [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) se pokreće na svaki push na `main` koji dira `api/` ili `web/`, a ručno iz Actions taba (Run workflow) uz izbor `sve`, `api` ili `web`. Oba joba rade u GitHub okruženju `production`.
 
-**API job:** `dotnet publish` → idempotentna SQL skripta EF migracija (`dotnet ef migrations script --idempotent`) → prijava u Azure preko OIDC-a (bez lozinke) → `azure/sql-action` primijeni skriptu na Azure SQL (sam privremeno otvori firewall za GitHub runner) → connection string i app settings Web Appa postave se iz secretsa → deploy paketa → provjera `GET /health`.
+**API job:** `dotnet publish` → prijava u Azure preko OIDC-a (bez lozinke) → connection string i app settings Web Appa postave se iz secretsa → deploy paketa → provjera `GET /health`. Migracije se ne vrte u workflowu: API ih kod svakog pokretanja sam primijeni (`Database.MigrateAsync()`, u svim okruženjima), pa GitHub runneru ne treba pristup bazi ni firewall pravilo.
 
 **Web job:** `npm ci` → `src/environments/environment.ts` generira se iz secretsa (`apiBaseUrl`, `vapidPublicKey`) → `npm run build` → upload `dist/web/browser` na Static Web App. SPA rute i cache service workera namješta [`web/public/staticwebapp.config.json`](web/public/staticwebapp.config.json).
 

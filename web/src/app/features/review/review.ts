@@ -63,9 +63,9 @@ import { Spinner } from '../../shared/spinner';
             }
           </div>
           <div class="flex items-center gap-3 px-[18px] py-4">
-            <app-avatar [userId]="s.userId" [name]="s.nickname" [size]="40" />
+            <app-avatar [userId]="s.userId" [name]="s.username" [size]="40" />
             <div>
-              <div class="text-base font-semibold">{{ s.nickname }}</div>
+              <div class="text-base font-semibold">{{ s.username }}</div>
               <div class="text-[13px] text-muted">{{ meta(s) }}</div>
             </div>
           </div>

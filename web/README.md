@@ -17,7 +17,7 @@ Dev server sluša na portu 5173 (isti port koji API koristi za linkove u mailovi
 Kako isprobati cijeli tok:
 
 1. Registriraj se i napravi grupu.
-2. Pozovi nekoga e-mailom. Mail je zasad stub, pa link `/pozivnica/...` nađeš u logu API-ja i otvoriš ga u drugom pregledniku (ili privatnom prozoru).
+2. Dodaj ekipu: korisničko ime postojećeg korisnika odmah ga dodaje u grupu, a e-mail šalje pozivnicu. Bez `Email:ConnectionString` mail se samo ispisuje u log, pa link `/pozivnica/...` nađeš u logu API-ja i otvoriš ga u drugom pregledniku (ili privatnom prozoru).
 3. Isplaniraj tjedan. Tjedan može krenuti najranije sutra, a `WeekLifecycleWorker` ga pokrene kad dođe dan. Za test odmah možeš u bazi pomaknuti `starts_at`/`ends_at` tjedna i izazova unatrag.
 4. Na ekranu Danas klikni Snimi se, odaberi bilo koji video i pošalji. Upload ide na lažni storage, pa se video kod ocjenjivanja neće prikazati, ali glasanje radi.
 5. Potvrdi e-mail (link je u logu API-ja): bez potvrde se ne može slati video. Prihvaćanje pozivnice e-mail potvrđuje samo.

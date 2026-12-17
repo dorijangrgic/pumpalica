@@ -9,7 +9,9 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
     public void Configure(EntityTypeBuilder<User> builder)
     {
         builder.HasIndex(u => u.Email).IsUnique();
-        builder.Property(u => u.Nickname).HasMaxLength(20);
+        builder.Property(u => u.Username).HasMaxLength(20);
+        // Unique regardless of letter case: SQL Server's default collation is case-insensitive.
+        builder.HasIndex(u => u.Username).IsUnique();
         builder.Property(u => u.PasswordHash).HasMaxLength(200);
         builder.Property(u => u.TimeZone).HasMaxLength(64);
     }

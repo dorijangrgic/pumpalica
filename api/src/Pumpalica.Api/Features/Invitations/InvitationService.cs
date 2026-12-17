@@ -75,9 +75,9 @@ internal sealed class InvitationService(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var link = $"{_app.FrontendBaseUrl}/pozivnica/{Uri.EscapeDataString(token.Value)}";
-        await emailSender.SendAsync(InvitationEmail(email, inviter.User.Nickname, group.Name, link), cancellationToken);
+        await emailSender.SendAsync(InvitationEmail(email, inviter.User.Username, group.Name, link), cancellationToken);
 
-        return new InvitationResponse(invitation.Id, email, inviter.User.Nickname, invitation.CreatedAt, invitation.ExpiresAt);
+        return new InvitationResponse(invitation.Id, email, inviter.User.Username, invitation.CreatedAt, invitation.ExpiresAt);
     }
 
     public async Task<Result<IReadOnlyList<InvitationResponse>>> GetPendingAsync(int userId, int groupId, CancellationToken cancellationToken)
@@ -95,7 +95,7 @@ internal sealed class InvitationService(
 
         var pending = await repository.GetPendingForGroupAsync(groupId, UtcNow, cancellationToken);
         IReadOnlyList<InvitationResponse> response = pending
-            .Select(i => new InvitationResponse(i.Id, i.Email, i.InvitedBy.Nickname, i.CreatedAt, i.ExpiresAt))
+            .Select(i => new InvitationResponse(i.Id, i.Email, i.InvitedBy.Username, i.CreatedAt, i.ExpiresAt))
             .ToList();
         return Result.Success(response);
     }
@@ -110,7 +110,7 @@ internal sealed class InvitationService(
 
         var invitation = invitationResult.Value;
         var hasAccount = await repository.UserExistsAsync(invitation.Email, cancellationToken);
-        return new InvitationPreviewResponse(invitation.Group.Name, invitation.InvitedBy.Nickname, invitation.Email, hasAccount, invitation.ExpiresAt);
+        return new InvitationPreviewResponse(invitation.Group.Name, invitation.InvitedBy.Username, invitation.Email, hasAccount, invitation.ExpiresAt);
     }
 
     public async Task<Result<AcceptInvitationResponse>> AcceptAsync(int userId, string token, CancellationToken cancellationToken)
@@ -152,7 +152,7 @@ internal sealed class InvitationService(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var otherMembers = group.Members.Where(m => m.IsActive && m.UserId != userId).Select(m => m.UserId).ToList();
-        await notifications.PublishAsync(otherMembers, Notifications.MemberJoined(group.Id, user.Nickname), cancellationToken);
+        await notifications.PublishAsync(otherMembers, Notifications.MemberJoined(group.Id, user.Username), cancellationToken);
 
         return new AcceptInvitationResponse(group.Id, group.Name);
     }

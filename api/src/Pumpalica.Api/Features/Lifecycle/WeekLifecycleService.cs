@@ -165,15 +165,15 @@ internal sealed class WeekLifecycleService(
     {
         var points = await repository.SumPointsByUserAsync(week.Id, cancellationToken);
         var members = await repository.GetActiveMembersAsync(week.GroupId, cancellationToken);
-        var nicknames = members.ToDictionary(m => m.UserId, m => m.User.Nickname);
+        var usernames = members.ToDictionary(m => m.UserId, m => m.User.Username);
 
         var winners = WeekStandings
             .Rank(points.Select(p => new Standing(p.Key, p.Value, passedDays.GetValueOrDefault(p.Key))))
-            .Where(s => s.IsWinner && nicknames.ContainsKey(s.UserId))
-            .Select(s => nicknames[s.UserId])
+            .Where(s => s.IsWinner && usernames.ContainsKey(s.UserId))
+            .Select(s => usernames[s.UserId])
             .ToList();
 
-        await notifications.PublishAsync(nicknames.Keys.ToList(), Notifications.WeekFinished(week.Id, winners), cancellationToken);
+        await notifications.PublishAsync(usernames.Keys.ToList(), Notifications.WeekFinished(week.Id, winners), cancellationToken);
     }
 
     private bool IsVotingClosed(Submission submission) =>

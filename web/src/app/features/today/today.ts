@@ -208,7 +208,7 @@ const TIPS: Record<string, string> = {
               @for (m of t.members; track m.userId) {
                 <li class="flex min-w-0 flex-col items-center gap-1.5">
                   <span class="relative">
-                    <app-avatar [userId]="m.userId" [name]="m.nickname" [size]="46" />
+                    <app-avatar [userId]="m.userId" [name]="m.username" [size]="46" />
                     @if (m.doneToday) {
                       <span
                         class="absolute -right-0.5 -bottom-0.5 flex size-[18px] items-center justify-center rounded-full border-2 border-white bg-pass text-white"
@@ -218,7 +218,7 @@ const TIPS: Record<string, string> = {
                     }
                   </span>
                   <span class="w-full truncate text-center text-xs text-ink-2">
-                    {{ m.userId === auth.profile()?.id ? 'Ti' : m.nickname }}
+                    {{ m.userId === auth.profile()?.id ? 'Ti' : m.username }}
                     <span class="sr-only">{{ m.doneToday ? '(gotovo)' : '(još nije)' }}</span>
                   </span>
                 </li>

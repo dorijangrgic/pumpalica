@@ -7,8 +7,11 @@ public static class AuthErrors
     public static readonly Error EmailTaken =
         Error.Conflict("auth.email_taken", "Račun s tim e-mailom već postoji.");
 
+    public static readonly Error UsernameTaken =
+        Error.Conflict("auth.username_taken", "To korisničko ime je zauzeto.");
+
     public static readonly Error InvalidCredentials =
-        Error.Unauthorized("auth.invalid_credentials", "Pogrešan e-mail ili lozinka.");
+        Error.Unauthorized("auth.invalid_credentials", "Pogrešno korisničko ime, e-mail ili lozinka.");
 
     public static readonly Error InvalidRefreshToken =
         Error.Unauthorized("auth.invalid_refresh_token", "Sesija je istekla, prijavi se ponovno.");

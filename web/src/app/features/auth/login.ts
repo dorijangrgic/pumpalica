@@ -18,14 +18,16 @@ import { AuthService } from '../../core/auth/auth.service';
 
       <form class="flex flex-col gap-3.5" (ngSubmit)="submit()">
         <label class="field"
-          >E-mail
+          >Korisničko ime ili e-mail
           <input
             class="input"
-            type="email"
-            name="email"
-            autocomplete="email"
+            type="text"
+            name="login"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
             required
-            [(ngModel)]="email"
+            [(ngModel)]="login"
           />
         </label>
         <label class="field"
@@ -69,7 +71,7 @@ export class Login {
   /** Where to go after signing in (query param ?povratak=). */
   readonly povratak = input<string>();
 
-  protected email = '';
+  protected login = '';
   protected password = '';
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -78,10 +80,12 @@ export class Login {
     this.busy.set(true);
     this.error.set(null);
     try {
-      await this.auth.login({ email: this.email.trim(), password: this.password });
+      await this.auth.login({ login: this.login.trim(), password: this.password });
       await this.router.navigateByUrl(safeReturnUrl(this.povratak()));
     } catch (e) {
-      this.error.set(errorStatus(e) === 401 ? 'Pogrešan e-mail ili lozinka.' : errorMessage(e));
+      this.error.set(
+        errorStatus(e) === 401 ? 'Pogrešno korisničko ime, e-mail ili lozinka.' : errorMessage(e),
+      );
     } finally {
       this.busy.set(false);
     }

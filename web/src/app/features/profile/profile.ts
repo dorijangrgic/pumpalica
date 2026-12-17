@@ -23,9 +23,9 @@ import { Icon } from '../../shared/icon';
 
       @if (auth.profile(); as me) {
         <div class="mt-6 flex items-center gap-4">
-          <app-avatar [userId]="me.id" [name]="me.nickname" [size]="56" />
+          <app-avatar [userId]="me.id" [name]="me.username" [size]="56" />
           <div class="min-w-0">
-            <div class="truncate text-lg font-bold">{{ me.nickname }}</div>
+            <div class="truncate text-lg font-bold">{{ me.username }}</div>
             <div class="truncate text-sm text-muted">{{ me.email }}</div>
           </div>
         </div>
@@ -46,15 +46,15 @@ import { Icon } from '../../shared/icon';
 
         <form class="card mt-5 flex flex-col gap-3.5 p-5" (ngSubmit)="save()">
           <label class="field"
-            >Nadimak
+            >Korisničko ime
             <input
               class="input"
               type="text"
-              name="nickname"
+              name="username"
               minlength="3"
               maxlength="20"
               required
-              [(ngModel)]="nickname"
+              [(ngModel)]="username"
             />
           </label>
           <label class="field"
@@ -109,7 +109,7 @@ export class Profile implements OnInit {
   private readonly api = inject(ApiService);
 
   protected zones = Intl.supportedValuesOf('timeZone');
-  protected nickname = '';
+  protected username = '';
   protected reminder = '08:00';
   protected timeZone = '';
   protected readonly busy = signal(false);
@@ -120,7 +120,7 @@ export class Profile implements OnInit {
   ngOnInit(): void {
     const me = this.auth.profile();
     if (me) {
-      this.nickname = me.nickname;
+      this.username = me.username;
       this.reminder = me.reminderTime.slice(0, 5);
       this.timeZone = me.timeZone;
       if (!this.zones.includes(me.timeZone)) {
@@ -137,7 +137,7 @@ export class Profile implements OnInit {
       const timeZoneChanged = this.timeZone !== this.auth.profile()?.timeZone;
       this.auth.profile.set(
         await this.api.updateProfile({
-          nickname: this.nickname.trim(),
+          username: this.username.trim(),
           reminderTime: `${this.reminder}:00`,
           timeZone: this.timeZone,
         }),

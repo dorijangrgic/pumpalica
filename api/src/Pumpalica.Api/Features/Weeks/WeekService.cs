@@ -122,7 +122,7 @@ internal sealed class WeekService(
         var recipients = (await memberships.GetActiveMemberIdsAsync(week.GroupId, cancellationToken)).Where(id => id != userId).ToList();
         await notifications.PublishAsync(
             recipients,
-            Notifications.WeekScheduled(week.GroupId, week.Id, week.CreatedBy.Nickname, TimeZones.LocalDate(week.StartsAt, week.Group.TimeZone)),
+            Notifications.WeekScheduled(week.GroupId, week.Id, week.CreatedBy.Username, TimeZones.LocalDate(week.StartsAt, week.Group.TimeZone)),
             cancellationToken);
 
         return await GetAsync(userId, week.Id, cancellationToken);
@@ -152,7 +152,7 @@ internal sealed class WeekService(
         IReadOnlyList<WeekSummaryResponse> response = weeks
             .Where(w => IsVisibleTo(w, userId))
             .OrderByDescending(w => w.StartsAt)
-            .Select(w => new WeekSummaryResponse(w.Id, w.StartsAt, w.EndsAt, w.Status, w.CreatedById, w.CreatedBy.Nickname))
+            .Select(w => new WeekSummaryResponse(w.Id, w.StartsAt, w.EndsAt, w.Status, w.CreatedById, w.CreatedBy.Username))
             .ToList();
         return Result.Success(response);
     }
@@ -188,7 +188,7 @@ internal sealed class WeekService(
         var challenge = week?.ChallengeAt(UtcNow);
         if (week is null || challenge is null)
         {
-            var idle = members.Select(m => new MemberTodayResponse(m.UserId, m.User.Nickname, false)).ToList();
+            var idle = members.Select(m => new MemberTodayResponse(m.UserId, m.User.Username, false)).ToList();
             return new TodayResponse(null, week?.Id, null, null, idle);
         }
 
@@ -197,9 +197,9 @@ internal sealed class WeekService(
         var mine = submissions.SingleOrDefault(s => s.UserId == userId);
 
         var memberStatus = members
-            .Select(m => new MemberTodayResponse(m.UserId, m.User.Nickname, doneUserIds.Contains(m.UserId)))
+            .Select(m => new MemberTodayResponse(m.UserId, m.User.Username, doneUserIds.Contains(m.UserId)))
             .OrderByDescending(m => m.DoneToday)
-            .ThenBy(m => m.Nickname)
+            .ThenBy(m => m.Username)
             .ToList();
 
         return new TodayResponse(challenge.EndsAt, week.Id, challenge.DayIndex + 1, ToChallenge(challenge, mine), memberStatus);
@@ -221,20 +221,20 @@ internal sealed class WeekService(
             .GroupBy(s => s.UserId)
             .ToDictionary(g => g.Key, g => g.Count());
         var members = await repository.GetActiveMembersAsync(week.GroupId, cancellationToken);
-        var nicknames = members.ToDictionary(m => m.UserId, m => m.User.Nickname);
+        var usernames = members.ToDictionary(m => m.UserId, m => m.User.Username);
 
         // Members who left still appear if they scored points this week.
-        foreach (var userWithPoints in points.Keys.Where(id => !nicknames.ContainsKey(id)))
+        foreach (var userWithPoints in points.Keys.Where(id => !usernames.ContainsKey(id)))
         {
-            nicknames[userWithPoints] = await repository.GetNicknameAsync(userWithPoints, cancellationToken);
+            usernames[userWithPoints] = await repository.GetUsernameAsync(userWithPoints, cancellationToken);
         }
 
-        var ranked = WeekStandings.Rank(nicknames.Keys.Select(id =>
+        var ranked = WeekStandings.Rank(usernames.Keys.Select(id =>
             new Standing(id, points.GetValueOrDefault(id), passedDays.GetValueOrDefault(id))));
         var isFinished = week.Status == WeekStatus.Finished;
 
         var standings = ranked
-            .Select(r => new WeekStandingResponse(r.UserId, nicknames[r.UserId], r.Points, r.PassedDays, r.Rank, isFinished && r.IsWinner))
+            .Select(r => new WeekStandingResponse(r.UserId, usernames[r.UserId], r.Points, r.PassedDays, r.Rank, isFinished && r.IsWinner))
             .ToList();
         return new WeekResultsResponse(week.Id, week.Status, standings);
     }
@@ -323,7 +323,7 @@ internal sealed class WeekService(
         week.EndsAt,
         week.Status,
         week.CreatedById,
-        week.CreatedBy.Nickname,
+        week.CreatedBy.Username,
         week.Challenges
             .OrderBy(c => c.DayIndex)
             .Select(c => ToChallenge(c, mySubmissions.GetValueOrDefault(c.Id)))

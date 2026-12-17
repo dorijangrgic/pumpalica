@@ -4,7 +4,6 @@ using Pumpalica.Api;
 using Pumpalica.Api.Features;
 using Pumpalica.Api.Infrastructure;
 using Pumpalica.Api.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
 ValidatorOptions.Global.LanguageManager.Culture = new CultureInfo("hr");
@@ -25,10 +24,9 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.MapScalarApiReference();
-
-    await using var scope = app.Services.CreateAsyncScope();
-    await scope.ServiceProvider.GetRequiredService<PumpalicaDbContext>().Database.MigrateAsync();
 }
+
+await app.MigrateDatabaseAsync();
 
 app.UseHttpsRedirection();
 app.UseCors(ApiServiceCollectionExtensions.CorsPolicy);
