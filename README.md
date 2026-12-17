@@ -239,7 +239,7 @@ Obavijesti idu preko Web Push protokola s VAPID ključevima, bez Firebasea. Uklj
 | Netko te dodao u grupu / novi član u grupi | dodani / ostali |
 | Admin je obrisao grupu | ostali članovi |
 
-Tjedan koji krene istog dana kad je objavljen odmah šalje „Krenulo je!“, a jutarnji podsjetnik tog dana preskače. Klik na obavijest otvara pravi ekran (`/danas`, `/ocijeni`, `/poredak`, rezultati tjedna) i prebacuje na grupu iz obavijesti (`?grupa=<id>`). Za sada sve radi u samom API-ju: `WeekLifecycleWorker` (uz tjedne i `DailyReminderService`) i `PushDeliveryWorker`, koji iz reda u memoriji šalje Web Push na sve uređaje korisnika i briše pretplate koje push servis više ne poznaje (404/410). Prijelaz na Azure Functions iz dijagrama ostaje opcija kad zatreba.
+U Profilu, kad su obavijesti uključene, „Pošalji probnu obavijest“ odmah šalje push na sve tvoje uređaje i ispiše što je push servis (Apple, Google, Mozilla) odgovorio, pa se odmah vidi je li problem u ključevima, pretplati ili uređaju. Tjedan koji krene istog dana kad je objavljen odmah šalje „Krenulo je!“, a jutarnji podsjetnik tog dana preskače. Klik na obavijest otvara pravi ekran (`/danas`, `/ocijeni`, `/poredak`, rezultati tjedna) i prebacuje na grupu iz obavijesti (`?grupa=<id>`). Za sada sve radi u samom API-ju: `WeekLifecycleWorker` (uz tjedne i `DailyReminderService`) i `PushDeliveryWorker`, koji iz reda u memoriji šalje Web Push na sve uređaje korisnika i briše pretplate koje push servis više ne poznaje (404/410). Prijelaz na Azure Functions iz dijagrama ostaje opcija kad zatreba.
 
 ## Model podataka
 

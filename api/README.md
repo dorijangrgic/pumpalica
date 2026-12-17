@@ -96,6 +96,7 @@ Sve se sprema i računa u UTC-u. Tjedan i svaki dan izazova spremaju se kao UTC 
 | `GET /api/groups/{id}/submissions/to-review` | Videi koje još trebam ocijeniti |
 | `GET /api/groups/{id}/leaderboard?period=Week\|Month\|AllTime` | Ljestvica s pobjedama i nizom |
 | `POST /api/push/subscriptions`, `/remove` | Web Push pretplate |
+| `POST /api/push/test` | Probna obavijest na sve moje uređaje; vraća odgovor push servisa po uređaju |
 
 ## Pozadinski posao
 

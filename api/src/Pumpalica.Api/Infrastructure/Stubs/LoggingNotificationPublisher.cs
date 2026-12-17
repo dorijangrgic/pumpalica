@@ -4,7 +4,7 @@ using Pumpalica.Api.Common.Abstractions;
 namespace Pumpalica.Api.Infrastructure.Stubs;
 
 /// <summary>Development stand-in: logs push notifications instead of sending Web Push messages.</summary>
-internal sealed class LoggingNotificationPublisher(ILogger<LoggingNotificationPublisher> logger) : INotificationPublisher
+internal sealed class LoggingNotificationPublisher(ILogger<LoggingNotificationPublisher> logger) : INotificationPublisher, IPushSender
 {
     public ValueTask PublishAsync(IReadOnlyCollection<int> userIds, PushMessage message, CancellationToken cancellationToken = default)
     {
@@ -15,5 +15,13 @@ internal sealed class LoggingNotificationPublisher(ILogger<LoggingNotificationPu
         }
 
         return ValueTask.CompletedTask;
+    }
+
+    public bool IsConfigured => false;
+
+    public async Task<PushDeliveryReport> SendNowAsync(IReadOnlyCollection<int> userIds, PushMessage message, CancellationToken cancellationToken = default)
+    {
+        await PublishAsync(userIds, message, cancellationToken);
+        return new PushDeliveryReport(0, 0, 0, []);
     }
 }

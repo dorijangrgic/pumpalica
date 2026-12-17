@@ -69,7 +69,9 @@ public static class InfrastructureRegistration
         if (!push.IsConfigured)
         {
             // Local development without VAPID keys: notifications go to the log.
-            services.AddSingleton<INotificationPublisher, LoggingNotificationPublisher>();
+            services.AddSingleton<LoggingNotificationPublisher>();
+            services.AddSingleton<INotificationPublisher>(sp => sp.GetRequiredService<LoggingNotificationPublisher>());
+            services.AddSingleton<IPushSender>(sp => sp.GetRequiredService<LoggingNotificationPublisher>());
             return;
         }
 
@@ -86,7 +88,8 @@ public static class InfrastructureRegistration
             .Validate(o => o.Subject.StartsWith("mailto:") || o.Subject.StartsWith("https://"),
                 "Push:Subject must be a mailto: address or an https URL when VAPID keys are set.")
             .ValidateOnStart();
-        services.AddHttpClient(PushDeliveryWorker.HttpClientName);
+        services.AddHttpClient(WebPushSender.HttpClientName);
+        services.AddSingleton<IPushSender, WebPushSender>();
         services.AddSingleton<PushQueue>();
         services.AddSingleton<INotificationPublisher>(sp => sp.GetRequiredService<PushQueue>());
         services.AddHostedService<PushDeliveryWorker>();

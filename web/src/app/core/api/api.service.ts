@@ -15,6 +15,7 @@ import {
   LeaderboardPeriod,
   SaveWeekRequest,
   Submission,
+  TestPushResponse,
   Today,
   UpdateProfileRequest,
   UploadTicket,
@@ -103,6 +104,7 @@ export class ApiService {
     this.post<void>('/push/subscriptions', subscription);
   unsubscribePush = (endpoint: string) =>
     this.post<void>('/push/subscriptions/remove', { endpoint });
+  testPush = () => this.post<TestPushResponse>('/push/test', {});
 
   private url(path: string): string {
     return `${this.base}${path}`;
