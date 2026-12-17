@@ -74,7 +74,11 @@ public static class ApiServiceCollectionExtensions
 
     private static void AddPwaCors(this IServiceCollection services, IConfiguration configuration)
     {
-        var origins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+        // Origins must match the browser's Origin header exactly, so a trailing slash or stray space breaks CORS.
+        var origins = (configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [])
+            .Select(origin => origin.Trim().TrimEnd('/'))
+            .Where(origin => origin.Length > 0)
+            .ToArray();
         services.AddCors(options => options.AddPolicy(CorsPolicy, policy =>
             policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod()));
     }
