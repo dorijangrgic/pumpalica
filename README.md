@@ -379,6 +379,7 @@ Jedan repozitorij s dvije mape; GitHub Actions deploya svaki dio posebno prema p
 
 ```
 pumpalica/
+├── .github/    # deploy workflow
 ├── api/        # .NET 10 backend i Azure Functions  → App Service + Functions
 ├── web/        # Angular PWA                         → Static Web Apps
 └── README.md
@@ -387,9 +388,71 @@ pumpalica/
 ```mermaid
 flowchart LR
     PR["Push na main"] --> CHK{"Što se promijenilo?"}
-    CHK -- "api/**" --> BA["Build i deploy API-ja<br/>i Functions"]
-    CHK -- "web/**" --> BW["Build i deploy PWA<br/>na Static Web Apps"]
+    CHK -- "api/**" --> BA["Build API-ja, SQL migracije,<br/>postavke iz secretsa, deploy na App Service"]
+    CHK -- "web/**" --> BW["environment.ts iz secretsa,<br/>build PWA, deploy na Static Web Apps"]
 ```
+
+## Deploy na Azure
+
+Workflow [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) se pokreće na svaki push na `main` koji dira `api/` ili `web/`, a ručno iz Actions taba (Run workflow) uz izbor `sve`, `api` ili `web`. Oba joba rade u GitHub okruženju `production`.
+
+**API job:** `dotnet publish` → idempotentna SQL skripta EF migracija (`dotnet ef migrations script --idempotent`) → prijava u Azure preko OIDC-a (bez lozinke) → `azure/sql-action` primijeni skriptu na Azure SQL (sam privremeno otvori firewall za GitHub runner) → connection string i app settings Web Appa postave se iz secretsa → deploy paketa → provjera `GET /health`.
+
+**Web job:** `npm ci` → `src/environments/environment.ts` generira se iz secretsa (`apiBaseUrl`, `vapidPublicKey`) → `npm run build` → upload `dist/web/browser` na Static Web App. SPA rute i cache service workera namješta [`web/public/staticwebapp.config.json`](web/public/staticwebapp.config.json).
+
+Tajne se ne spremaju u repozitorij ni u build paket API-ja: API ih dobiva kao App Service postavke (`Jwt__SigningKey`, `ConnectionStrings:Database` …), a web samo javne adrese.
+
+### GitHub secrets
+
+Postavljaju se u *Settings → Secrets and variables → Actions* (repository secrets) ili iz terminala s `gh secret set IME`.
+
+| Secret | Što je | Primjer |
+|---|---|---|
+| `AZURE_CLIENT_ID` | Client ID app registracije za GitHub (OIDC) | `00000000-…` |
+| `AZURE_TENANT_ID` | Tenant ID | `00000000-…` |
+| `AZURE_SUBSCRIPTION_ID` | ID pretplate | `00000000-…` |
+| `AZURE_RESOURCE_GROUP` | Resource group s Web Appom i SQL serverom | `rg-pumpalica` |
+| `AZURE_WEBAPP_NAME` | Ime App Service Web Appa za API | `pumpalica-api` |
+| `API_BASE_URL` | Javna adresa API-ja, bez `/` na kraju | `https://pumpalica-api.azurewebsites.net` |
+| `WEB_BASE_URL` | Javna adresa weba (linkovi u mailovima i CORS) | `https://pumpalica.tvojadomena.hr` |
+| `SQL_CONNECTION_STRING` | ADO.NET connection string Azure SQL baze | `Server=tcp:….database.windows.net,1433;Database=pumpalica;User ID=…;Password=…;Encrypt=True;` |
+| `JWT_SIGNING_KEY` | Tajni ključ za JWT, barem 32 znaka | `openssl rand -base64 48` |
+| `AZURE_STATIC_WEB_APPS_API_TOKEN` | Deployment token Static Web Appa | iz portala: *Manage deployment token* |
+| `STORAGE_CONNECTION_STRING` | Connection string Storage accounta za videe | iz portala: *Access keys* |
+| `STORAGE_VIDEO_CONTAINER` | Ime Blob containera (prazno = `videos`) | `videos` |
+| `EMAIL_CONNECTION_STRING` | Connection string Azure Communication Servicesa | iz portala: *Keys* |
+| `EMAIL_SENDER_ADDRESS` | Adresa pošiljatelja | `DoNotReply@tvojadomena.hr` |
+| `VAPID_PUBLIC_KEY` | Javni VAPID ključ za Web Push (kasnije) | |
+
+Storage, e-mail i VAPID mogu ostati prazni dok se ti dijelovi ne spoje u kodu (sada su stubovi): pipeline ih već prosljeđuje kao `Storage__*` i `Email__*` postavke.
+
+### Jednokratno postavljanje u Azureu
+
+1. **Web App za API:** Linux, runtime .NET 10. Za `WeekLifecycleWorker` treba *Always On* (plan B1 ili jači); na besplatnom F1 aplikacija zaspi kad nema prometa pa pozadinski posao stoji.
+2. **Azure SQL:** u *Networking* uključi *Allow Azure services and resources to access this server* (da Web App dođe do baze).
+3. **Static Web App:** kod stvaranja za *Deployment source* odaberi *Other* (da Azure ne doda svoj workflow), pa kopiraj deployment token. Vlastitu domenu dodaš u *Custom domains* i CNAME zapisom u Cloudflareu (proxy isključen, sivi oblak).
+4. **Storage account** s privatnim containerom `videos`, i **Communication Services** s Email servisom i verificiranom domenom (TXT, SPF i DKIM zapisi u Cloudflareu).
+5. **Prijava GitHuba u Azure (OIDC):**
+
+```bash
+RG=rg-pumpalica
+SUB=$(az account show --query id -o tsv)
+APP_ID=$(az ad app create --display-name pumpalica-github --query appId -o tsv)
+az ad sp create --id "$APP_ID"
+az role assignment create --assignee "$APP_ID" --role Contributor \
+  --scope "/subscriptions/$SUB/resourceGroups/$RG"
+az ad app federated-credential create --id "$APP_ID" --parameters '{
+  "name": "github-production",
+  "issuer": "https://token.actions.githubusercontent.com",
+  "subject": "repo:dorijangrgic/pumpalica:environment:production",
+  "audiences": ["api://AzureADTokenExchange"]
+}'
+echo "AZURE_CLIENT_ID=$APP_ID"
+echo "AZURE_TENANT_ID=$(az account show --query tenantId -o tsv)"
+echo "AZURE_SUBSCRIPTION_ID=$SUB"
+```
+
+Uloga *Contributor* na resource groupi dovoljna je za postavke Web Appa, deploy i privremeno firewall pravilo na SQL serveru (SQL server mora biti u istoj resource groupi).
 
 ## Tehnološki stack
 

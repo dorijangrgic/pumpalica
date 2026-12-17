@@ -50,4 +50,4 @@ API sva vremena šalje s offsetom korisnikove zone. Web ih za prikaz formatira u
 - **AI brojanje (MediaPipe)**: `VideoAnalysisService` vraća `null`, pa ekran snimanja traži da korisnik sam upiše rezultat. Kad stigne MediaPipe, servis vraća broj ponavljanja i taj korak nestaje.
 - **Upload videa**: `VideoUploadService` šalje video PUT-om na SAS link (`x-ms-blob-type: BlockBlob`). Dok API vraća lažne linkove (`fake-storage.local`), upload se preskače.
 - **Push obavijesti**: `PushService` je spreman (Angular `SwPush`), a uključuje se kad se u `environment.ts` upiše `vapidPublicKey`.
-- **Adresa API-ja u produkciji**: `environment.ts` → `apiBaseUrl`, popunjava se kad se složi Azure okruženje.
+- **Adresa API-ja u produkciji**: deploy pipeline generira `environment.ts` iz GitHub secretsa `API_BASE_URL` i `VAPID_PUBLIC_KEY` (vidi odjeljak Deploy na Azure u glavnom README-u).

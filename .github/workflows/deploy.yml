@@ -1,0 +1,176 @@
+# Deploy API-ja (Azure App Service) i weba (Azure Static Web Apps).
+# Sve tajne i adrese dolaze iz GitHub secretsa; popis i upute su u README-u, odjeljak "Deploy na Azure".
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "api/**"
+      - "web/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Što deployati
+        type: choice
+        options: [sve, api, web]
+        default: sve
+
+permissions:
+  contents: read
+  id-token: write # OIDC prijava u Azure bez lozinke
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.filter.outputs.api }}
+      web: ${{ steps.filter.outputs.web }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: filter
+        env:
+          TARGET: ${{ github.event.inputs.target }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            [ "$TARGET" = "sve" ] || [ "$TARGET" = "api" ] && echo "api=true" >> "$GITHUB_OUTPUT" || echo "api=false" >> "$GITHUB_OUTPUT"
+            [ "$TARGET" = "sve" ] || [ "$TARGET" = "web" ] && echo "web=true" >> "$GITHUB_OUTPUT" || echo "web=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" 2>/dev/null || git diff --name-only HEAD~1 HEAD)
+          echo "$changed"
+          echo "$changed" | grep -qE '^(api/|\.github/workflows/deploy\.yml)' && echo "api=true" >> "$GITHUB_OUTPUT" || echo "api=false" >> "$GITHUB_OUTPUT"
+          echo "$changed" | grep -qE '^(web/|\.github/workflows/deploy\.yml)' && echo "web=true" >> "$GITHUB_OUTPUT" || echo "web=false" >> "$GITHUB_OUTPUT"
+
+  api:
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      PROJECT: api/src/Pumpalica.Api
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build i publish
+        run: dotnet publish "$PROJECT" -c Release -o "${{ runner.temp }}/api"
+
+      - name: SQL skripta migracija (idempotentna)
+        env:
+          # Samo da se DbContext može složiti; skripta se generira bez spajanja na bazu.
+          ConnectionStrings__Database: "Server=localhost;Database=Pumpalica"
+          Jwt__SigningKey: "ci-only-signing-key-not-used-0123456789"
+        run: |
+          dotnet tool install --global dotnet-ef
+          dotnet ef migrations script --idempotent -p "$PROJECT" -o "${{ runner.temp }}/migrations.sql"
+
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Primijeni migracije na Azure SQL
+        uses: azure/sql-action@v2
+        with:
+          connection-string: ${{ secrets.SQL_CONNECTION_STRING }}
+          path: ${{ runner.temp }}/migrations.sql
+
+      - name: Postavke Web Appa iz secretsa
+        env:
+          RG: ${{ secrets.AZURE_RESOURCE_GROUP }}
+          APP: ${{ secrets.AZURE_WEBAPP_NAME }}
+          SQL_CONNECTION_STRING: ${{ secrets.SQL_CONNECTION_STRING }}
+          JWT_SIGNING_KEY: ${{ secrets.JWT_SIGNING_KEY }}
+          WEB_BASE_URL: ${{ secrets.WEB_BASE_URL }}
+          STORAGE_CONNECTION_STRING: ${{ secrets.STORAGE_CONNECTION_STRING }}
+          STORAGE_VIDEO_CONTAINER: ${{ secrets.STORAGE_VIDEO_CONTAINER }}
+          EMAIL_CONNECTION_STRING: ${{ secrets.EMAIL_CONNECTION_STRING }}
+          EMAIL_SENDER_ADDRESS: ${{ secrets.EMAIL_SENDER_ADDRESS }}
+        run: |
+          az webapp config connection-string set -g "$RG" -n "$APP" \
+            --connection-string-type SQLAzure \
+            --settings Database="$SQL_CONNECTION_STRING" \
+            --output none
+          az webapp config appsettings set -g "$RG" -n "$APP" --output none --settings \
+            ASPNETCORE_ENVIRONMENT=Production \
+            Jwt__SigningKey="$JWT_SIGNING_KEY" \
+            App__FrontendBaseUrl="$WEB_BASE_URL" \
+            Cors__AllowedOrigins__0="$WEB_BASE_URL" \
+            Storage__ConnectionString="$STORAGE_CONNECTION_STRING" \
+            Storage__VideoContainer="${STORAGE_VIDEO_CONTAINER:-videos}" \
+            Email__ConnectionString="$EMAIL_CONNECTION_STRING" \
+            Email__SenderAddress="$EMAIL_SENDER_ADDRESS"
+
+      - name: Deploy na Web App
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ secrets.AZURE_WEBAPP_NAME }}
+          package: ${{ runner.temp }}/api
+
+      - name: Provjera /health
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+        run: |
+          for i in $(seq 1 12); do
+            if curl -fsS "$API_BASE_URL/health"; then echo; exit 0; fi
+            echo "API još ne odgovara, pokušaj $i/12"; sleep 10
+          done
+          echo "API nije odgovorio na /health" >&2
+          exit 1
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+
+      - name: environment.ts iz secretsa
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+        run: |
+          node -e '
+            const env = {
+              production: true,
+              apiBaseUrl: (process.env.API_BASE_URL || "").replace(/\/+$/, ""),
+              vapidPublicKey: process.env.VAPID_PUBLIC_KEY || "",
+            };
+            require("fs").writeFileSync("src/environments/environment.ts",
+              "// Generirano u deploy pipelineu.\nexport const environment = " + JSON.stringify(env, null, 2) + ";\n");
+          '
+
+      - run: npm run build
+
+      - name: Deploy na Static Web App
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          action: upload
+          app_location: web/dist/web/browser
+          skip_app_build: true
+          skip_api_build: true
