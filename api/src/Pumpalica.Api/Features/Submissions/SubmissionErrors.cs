@@ -23,7 +23,7 @@ public static class SubmissionErrors
         Error.Validation("submission.unknown_upload", "Ovaj video nije najavljen za predaju. Zatraži novi link za upload.");
 
     public static readonly Error VideoMissing =
-        Error.Validation("submission.video_missing", "Video još nije uploadan.");
+        Error.Validation("submission.video_missing", "Video nije stigao ili je prazan. Pošalji ga ponovo.");
 
     public static readonly Error NoVideo =
         Error.NotFound("submission.no_video", "Za ovu predaju još nema videa.");
