@@ -444,13 +444,15 @@ az role assignment create --assignee "$APP_ID" --role Contributor \
 az ad app federated-credential create --id "$APP_ID" --parameters '{
   "name": "github-production",
   "issuer": "https://token.actions.githubusercontent.com",
-  "subject": "repo:dorijangrgic/pumpalica:environment:production",
+  "subject": "repo:dorijangrgic@54807507/pumpalica@1500032154:environment:production",
   "audiences": ["api://AzureADTokenExchange"]
 }'
 echo "AZURE_CLIENT_ID=$APP_ID"
 echo "AZURE_TENANT_ID=$(az account show --query tenantId -o tsv)"
 echo "AZURE_SUBSCRIPTION_ID=$SUB"
 ```
+
+GitHub za ovaj repozitorij u OIDC tokenu šalje subject s nepromjenjivim ID-jevima (`vlasnik@id/repo@id`), pa federated credential mora imati točno taj subject. Ako se ne poklapa, Azure javlja `AADSTS700213` i u poruci ispiše subject koji očekuje.
 
 Uloga *Contributor* na resource groupi dovoljna je za postavke Web Appa, deploy i privremeno firewall pravilo na SQL serveru (SQL server mora biti u istoj resource groupi).
 
