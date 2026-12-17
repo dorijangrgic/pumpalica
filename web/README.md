@@ -1,19 +1,53 @@
 # web
 
-Frontend Pumpalice: Angular PWA (Tailwind, font Plus Jakarta Sans), hostan na Azure Static Web Apps.
+Frontend Pumpalice: Angular 22 PWA (standalone komponente, signali, zoneless), Tailwind CSS 4 i font Plus Jakarta Sans. Sučelje je na hrvatskom i prati [mockup](https://claude.ai/artifact/VKfcC5tMEQ6R6uizjkkRM4).
 
-Planirana struktura:
+## Pokretanje lokalno
 
-```
-web/
-├── src/
-│   ├── app/
-│   │   ├── core/        # auth (JWT + refresh), HTTP interceptori, push servis
-│   │   ├── features/    # danas, snimanje, ocijeni, poredak, grupa, planiranje, auth
-│   │   └── shared/      # UI komponente (kartice, krugovi dana, avatari)
-│   ├── assets/          # MediaPipe modeli, ikone
-│   └── manifest.webmanifest
-└── ngsw-config.json     # service worker (offline + Web Push)
+Treba ti Node.js 22.22.3+ ili 24.15+ i pokrenut API (vidi [api/README.md](../api/README.md)).
+
+```bash
+cd web
+npm install
+npm start          # http://localhost:5173
 ```
 
-Detalji arhitekture su u [glavnom README-u](../README.md#arhitektura).
+Dev server sluša na portu 5173 (isti port koji API koristi za linkove u mailovima) i prosljeđuje `/api` na `http://localhost:5110` (`proxy.conf.json`), pa za lokalni rad ne treba CORS.
+
+Kako isprobati cijeli tok:
+
+1. Registriraj se i napravi grupu.
+2. Pozovi nekoga e-mailom. Mail je zasad stub, pa link `/pozivnica/...` nađeš u logu API-ja i otvoriš ga u drugom pregledniku (ili privatnom prozoru).
+3. Isplaniraj tjedan. Tjedan može krenuti najranije sutra, a `WeekLifecycleWorker` ga pokrene kad dođe dan. Za test odmah možeš u bazi pomaknuti `starts_at`/`ends_at` tjedna i izazova unatrag.
+4. Na ekranu Danas klikni Snimi se, odaberi bilo koji video i pošalji. Upload ide na lažni storage, pa se video kod ocjenjivanja neće prikazati, ali glasanje radi.
+5. Potvrdi e-mail (link je u logu API-ja): bez potvrde se ne može slati video. Prihvaćanje pozivnice e-mail potvrđuje samo.
+
+`npm run build` radi produkcijski build u `dist/web/browser` sa service workerom (offline i obavijest o novoj verziji).
+
+## Struktura
+
+```
+web/src/app/
+├── core/
+│   ├── api/       # tipovi ugovora s API-jem, ApiService, poruke grešaka iz ProblemDetails
+│   ├── auth/      # JWT access/refresh (rotacija, jedan refresh za više zahtjeva), interceptor, guardovi
+│   ├── group/     # odabrana grupa i broj videa za ocjenu
+│   ├── video/     # upload na Blob preko SAS linka, AI analiza (stub)
+│   ├── push/      # Web Push (spremno, čeka VAPID ključ)
+│   └── format.ts  # datumi u zoni korisnika/grupe, hrvatska množina, boje avatara
+├── features/      # ekrani: auth, onboarding, danas, snimanje, ocijeni, poredak, grupa, plan, rezultati, profil
+└── shared/        # ljuska s donjom navigacijom, zaglavlje s izborom grupe, ikone, avatar
+```
+
+Rute su na hrvatskom jer se pojavljuju u linkovima iz mailova: `/prijava`, `/registracija`, `/pozivnica/:token`, `/potvrda-emaila`, `/nova-lozinka`, `/danas`, `/ocijeni`, `/poredak`, `/grupa`, `/plan`, `/snimanje/:id`, `/tjedan/:id/rezultati`, `/profil`.
+
+## Vrijeme
+
+API sva vremena šalje s offsetom korisnikove zone. Web ih za prikaz formatira u zoni korisnika, a dane u tjednu u zoni grupe. Korisnik nigdje ne upisuje datum: zona se kod registracije i stvaranja grupe uzima iz preglednika, a početak tjedna bira se s popisa sljedećih dana.
+
+## Što je zasad stub
+
+- **AI brojanje (MediaPipe)**: `VideoAnalysisService` vraća `null`, pa ekran snimanja traži da korisnik sam upiše rezultat. Kad stigne MediaPipe, servis vraća broj ponavljanja i taj korak nestaje.
+- **Upload videa**: `VideoUploadService` šalje video PUT-om na SAS link (`x-ms-blob-type: BlockBlob`). Dok API vraća lažne linkove (`fake-storage.local`), upload se preskače.
+- **Push obavijesti**: `PushService` je spreman (Angular `SwPush`), a uključuje se kad se u `environment.ts` upiše `vapidPublicKey`.
+- **Adresa API-ja u produkciji**: `environment.ts` → `apiBaseUrl`, popunjava se kad se složi Azure okruženje.

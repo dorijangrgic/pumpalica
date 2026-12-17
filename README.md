@@ -354,6 +354,25 @@ Svi `datetime` stupci su u UTC-u (`datetime2`, vrijednosti s `Kind = Utc`). `gro
 - **Rokovi se računaju iz zone grupe.** Za dan izazova server uzme `challenge.date` (kalendarski dan u zoni grupe), izračuna ponoć u toj zoni pomoću `TimeZoneInfo.FindSystemTimeZoneById` (IANA id radi na .NET-u na svim platformama) i pretvori je u UTC. Tako ljetno i zimsko računanje vremena rade sami od sebe.
 - **Podsjetnici** se također računaju po IANA zoni: Timer funkcija svakih 15 minuta za svakog korisnika pretvori trenutni UTC u njegovo lokalno vrijeme i usporedi s `reminder_time`.
 
+## Pokretanje lokalno
+
+Trebaju ti Docker, .NET 10 SDK i Node.js 22.22.3+ ili 24.15+. Svaki korak ide u svom terminalu.
+
+```bash
+# 1. Baza i API (http://localhost:5110, Scalar na /scalar)
+cd api
+docker compose up -d
+cp src/Pumpalica.Api/appsettings.Development.example.json src/Pumpalica.Api/appsettings.Development.json
+dotnet run --project src/Pumpalica.Api
+
+# 2. Web (http://localhost:5173)
+cd web
+npm install
+npm start
+```
+
+Web dev server prosljeđuje `/api` na API, pa CORS lokalno nije potreban. Mailovi su zasad stub: linkovi za potvrdu e-maila, pozivnicu i novu lozinku ispisuju se u log API-ja, odakle ih otvoriš u pregledniku. Detalji su u [api/README.md](api/README.md) i [web/README.md](web/README.md).
+
 ## Struktura repozitorija
 
 Jedan repozitorij s dvije mape; GitHub Actions deploya svaki dio posebno prema putanji promijenjenih datoteka.
@@ -376,7 +395,7 @@ flowchart LR
 
 | Područje | Tehnologija |
 |---|---|
-| Frontend | Angular (PWA), Tailwind CSS, font Plus Jakarta Sans |
+| Frontend | Angular 22 (standalone komponente, signali, PWA sa service workerom), Tailwind CSS 4, font Plus Jakarta Sans |
 | Analiza pokreta | MediaPipe Pose (na uređaju i u Azure Functionu) |
 | Backend | .NET 10, ASP.NET Core minimal API, EF Core, FluentValidation, ProblemDetails |
 | Autentikacija | JWT (access 1 h, refresh 4 h), vlastiti PBKDF2 hasher (bez ASP.NET Identityja) |

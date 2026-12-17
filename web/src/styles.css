@@ -1,0 +1,115 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+
+  --color-paper: #f7f5f0;
+  --color-card: #ffffff;
+  --color-ink: #1a1917;
+  --color-ink-2: #3f3c37;
+  --color-muted: #625e57;
+  --color-line: #ece9e3;
+  --color-line-2: #ddd9d2;
+  --color-chip: #f1eee8;
+  --color-dash: #c9c4bb;
+
+  --color-brand: #c2410c;
+  --color-brand-dark: #9a3412;
+  --color-brand-soft: #fff1e8;
+  --color-brand-ink: #7c2d12;
+
+  --color-pass: #15803d;
+  --color-pass-soft: #dcfce7;
+  --color-fail: #b91c1c;
+  --color-fail-soft: #fee2e2;
+  --color-warn-soft: #fef3c7;
+  --color-warn-ink: #92400e;
+}
+
+@layer base {
+  html,
+  body {
+    @apply bg-paper text-ink font-sans antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button {
+    @apply cursor-pointer;
+  }
+
+  button:disabled {
+    @apply cursor-not-allowed opacity-60;
+  }
+
+  a {
+    @apply text-brand;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand;
+  }
+}
+
+@utility btn {
+  @apply flex h-14 items-center justify-center gap-2.5 rounded-2xl px-5 text-lg font-bold no-underline transition-colors;
+}
+
+@layer components {
+  .page {
+    @apply mx-auto min-h-dvh w-full max-w-md px-5 pb-28;
+    padding-top: max(env(safe-area-inset-top), 1.5rem);
+  }
+
+  .page-plain {
+    @apply mx-auto min-h-dvh w-full max-w-md px-6 pb-10;
+    padding-top: max(env(safe-area-inset-top), 3rem);
+  }
+
+  .card {
+    @apply rounded-[20px] border border-line bg-card;
+  }
+
+  .eyebrow {
+    @apply text-[13px] font-bold tracking-[0.06em] uppercase;
+  }
+
+  .title {
+    @apply text-[22px] font-bold tracking-[-0.02em];
+  }
+
+  .btn-primary {
+    @apply btn bg-brand text-white hover:bg-brand-dark;
+  }
+
+  .btn-secondary {
+    @apply btn h-[52px] border border-line-2 bg-card text-base font-semibold text-ink hover:bg-chip;
+  }
+
+  .btn-outline {
+    @apply btn h-[52px] border border-brand bg-card text-base font-semibold text-brand hover:bg-brand-soft;
+  }
+
+  .btn-dark {
+    @apply rounded-xl bg-ink px-4 py-2.5 text-sm font-semibold text-white no-underline;
+  }
+
+  .field {
+    @apply flex flex-col gap-1.5 text-[13px] font-semibold text-ink-2;
+  }
+
+  .input {
+    @apply h-[50px] rounded-[14px] border border-line-2 bg-card px-3.5 text-base font-medium text-ink;
+  }
+
+  .input:focus {
+    @apply border-brand outline-none;
+  }
+
+  .error-box {
+    @apply rounded-[14px] bg-fail-soft px-4 py-3 text-sm font-medium text-fail;
+  }
+
+  .back-btn {
+    @apply flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-card text-ink;
+  }
+}
