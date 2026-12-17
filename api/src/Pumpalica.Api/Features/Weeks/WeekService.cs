@@ -49,7 +49,7 @@ internal sealed class WeekService(
             CreatedAt = UtcNow
         };
         week.Schedule(request.StartDate, groupResult.Value.TimeZone, BuildChallenges(request));
-        if (!StartsInFuture(week))
+        if (!StartsTodayOrLater(week, groupResult.Value.TimeZone))
         {
             return WeekErrors.StartMustBeInFuture;
         }
@@ -71,7 +71,7 @@ internal sealed class WeekService(
         var week = weekResult.Value;
         repository.RemoveChallenges(week.Challenges);
         week.Schedule(request.StartDate, week.Group.TimeZone, BuildChallenges(request));
-        if (!StartsInFuture(week))
+        if (!StartsTodayOrLater(week, week.Group.TimeZone))
         {
             return WeekErrors.StartMustBeInFuture;
         }
@@ -104,7 +104,7 @@ internal sealed class WeekService(
             return WeekErrors.NotDraft;
         }
 
-        if (!StartsInFuture(week))
+        if (!StartsTodayOrLater(week, week.Group.TimeZone))
         {
             return WeekErrors.StartMustBeInFuture;
         }
@@ -115,15 +115,28 @@ internal sealed class WeekService(
             return canSchedule.Error;
         }
 
-        week.Status = WeekStatus.Scheduled;
+        // A week that starts today begins right away, so today's challenge can be done at once.
+        var startsNow = week.StartsAt <= UtcNow;
+        week.Status = startsNow ? WeekStatus.Active : WeekStatus.Scheduled;
         week.PublishedAt = UtcNow;
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        var recipients = (await memberships.GetActiveMemberIdsAsync(week.GroupId, cancellationToken)).Where(id => id != userId).ToList();
-        await notifications.PublishAsync(
-            recipients,
-            Notifications.WeekScheduled(week.GroupId, week.Id, week.CreatedBy.Username, TimeZones.LocalDate(week.StartsAt, week.Group.TimeZone)),
-            cancellationToken);
+        if (startsNow)
+        {
+            var today = week.ChallengeAt(UtcNow) ?? week.Challenges.MinBy(c => c.DayIndex)!;
+            await notifications.PublishAsync(
+                await memberships.GetActiveMemberIdsAsync(week.GroupId, cancellationToken),
+                Notifications.WeekStarted(week.Id, today.Title, today.Target, Notifications.UnitLabel(today.Unit)),
+                cancellationToken);
+        }
+        else
+        {
+            var recipients = (await memberships.GetActiveMemberIdsAsync(week.GroupId, cancellationToken)).Where(id => id != userId).ToList();
+            await notifications.PublishAsync(
+                recipients,
+                Notifications.WeekScheduled(week.GroupId, week.Id, week.CreatedBy.Username, TimeZones.LocalDate(week.StartsAt, week.Group.TimeZone)),
+                cancellationToken);
+        }
 
         return await GetAsync(userId, week.Id, cancellationToken);
     }
@@ -297,7 +310,9 @@ internal sealed class WeekService(
         return submissions.Where(s => s.UserId == userId).ToDictionary(s => s.ChallengeId);
     }
 
-    private bool StartsInFuture(Week week) => week.StartsAt > UtcNow;
+    /// <summary>A week may start today (it then begins on publish) or on any later day of the group's calendar.</summary>
+    private bool StartsTodayOrLater(Week week, string groupTimeZone) =>
+        week.StartsAt >= TimeZones.StartOfDayUtc(TimeZones.LocalDate(UtcNow, groupTimeZone), groupTimeZone);
 
     private static bool IsVisibleTo(Week week, int userId) =>
         week.Status != WeekStatus.Draft || week.CreatedById == userId;

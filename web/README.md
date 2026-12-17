@@ -18,8 +18,8 @@ Kako isprobati cijeli tok:
 
 1. Registriraj se i napravi grupu.
 2. Dodaj ekipu: korisničko ime postojećeg korisnika odmah ga dodaje u grupu, a e-mail šalje pozivnicu. Bez `Email:ConnectionString` mail se samo ispisuje u log, pa link `/pozivnica/...` nađeš u logu API-ja i otvoriš ga u drugom pregledniku (ili privatnom prozoru).
-3. Isplaniraj tjedan. Tjedan može krenuti najranije sutra, a `WeekLifecycleWorker` ga pokrene kad dođe dan. Za test odmah možeš u bazi pomaknuti `starts_at`/`ends_at` tjedna i izazova unatrag.
-4. Na ekranu Danas klikni Snimi se, odaberi bilo koji video i pošalji. Upload ide na lažni storage, pa se video kod ocjenjivanja neće prikazati, ali glasanje radi.
+3. Isplaniraj tjedan. Za početak odaberi „Danas”: tjedan koji počinje danas krene čim ga objaviš, pa je današnji izazov odmah aktivan. Kasniji tjedan pokrene `WeekLifecycleWorker` kad dođe dan.
+4. Na ekranu Danas klikni Snimi se, odaberi bilo koji video i pošalji. Lokalno (bez `Storage:ConnectionString`) upload ide na lažni storage, pa se video kod ocjenjivanja neće prikazati, ali glasanje radi. Na produkciji video ide na Azure Blob.
 5. Potvrdi e-mail (link je u logu API-ja): bez potvrde se ne može slati video. Prihvaćanje pozivnice e-mail potvrđuje samo.
 
 `npm run build` radi produkcijski build u `dist/web/browser` sa service workerom (offline i obavijest o novoj verziji).
@@ -48,6 +48,6 @@ API sva vremena šalje s offsetom korisnikove zone. Web ih za prikaz formatira u
 ## Što je zasad stub
 
 - **AI brojanje (MediaPipe)**: `VideoAnalysisService` vraća `null`, pa ekran snimanja traži da korisnik sam upiše rezultat. Kad stigne MediaPipe, servis vraća broj ponavljanja i taj korak nestaje.
-- **Upload videa**: `VideoUploadService` šalje video PUT-om na SAS link (`x-ms-blob-type: BlockBlob`). Dok API vraća lažne linkove (`fake-storage.local`), upload se preskače.
+- **Upload videa**: `VideoUploadService` šalje video PUT-om na SAS link (`x-ms-blob-type: BlockBlob`). Na produkciji linkovi vode na Azure Blob; lokalno, dok API vraća lažne linkove (`fake-storage.local`), upload se preskače.
 - **Push obavijesti**: `PushService` je spreman (Angular `SwPush`), a uključuje se kad se u `environment.ts` upiše `vapidPublicKey`.
 - **Adresa API-ja u produkciji**: deploy pipeline generira `environment.ts` iz GitHub secretsa `API_BASE_URL` i `VAPID_PUBLIC_KEY` (vidi odjeljak Deploy na Azure u glavnom README-u).

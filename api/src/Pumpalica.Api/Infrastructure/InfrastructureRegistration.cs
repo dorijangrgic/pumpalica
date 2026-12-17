@@ -1,9 +1,11 @@
 using Azure.Communication.Email;
+using Azure.Storage.Blobs;
 using Microsoft.EntityFrameworkCore;
 using Pumpalica.Api.Common.Abstractions;
 using Pumpalica.Api.Infrastructure.Email;
 using Pumpalica.Api.Infrastructure.Persistence;
 using Pumpalica.Api.Infrastructure.Security;
+using Pumpalica.Api.Infrastructure.Storage;
 using Pumpalica.Api.Infrastructure.Stubs;
 
 namespace Pumpalica.Api.Infrastructure;
@@ -30,11 +32,34 @@ public static class InfrastructureRegistration
 
         services.AddEmail(configuration);
 
-        // Push and video storage are stubs for now; real implementations come next.
+        services.AddVideoStorage(configuration);
+
+        // Push is a stub for now; the real implementation comes next.
         services.AddSingleton<INotificationPublisher, LoggingNotificationPublisher>();
-        services.AddSingleton<IVideoStorage, FakeVideoStorage>();
 
         return services;
+    }
+
+    private static void AddVideoStorage(this IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(StorageOptions.SectionName);
+        var storage = section.Get<StorageOptions>() ?? new StorageOptions();
+        if (!storage.IsConfigured)
+        {
+            // Local development without Azure: fake links, every video counts as uploaded.
+            services.AddSingleton<IVideoStorage, FakeVideoStorage>();
+            return;
+        }
+
+        services.AddOptions<StorageOptions>()
+            .Bind(section)
+            .Validate(o => !string.IsNullOrWhiteSpace(o.VideoContainer), "Storage:VideoContainer must be set.")
+            .ValidateOnStart();
+        var blobService = new BlobServiceClient(storage.ConnectionString);
+        services.AddSingleton(blobService);
+        services.AddSingleton(blobService.GetBlobContainerClient(storage.VideoContainer));
+        services.AddSingleton<IVideoStorage, BlobVideoStorage>();
+        services.AddHostedService<BlobStorageInitializer>();
     }
 
     private static void AddEmail(this IServiceCollection services, IConfiguration configuration)

@@ -115,20 +115,21 @@ export interface DateOption {
 }
 
 /**
- * Days a new week can start on, in the group's calendar: from tomorrow on.
+ * Days a new week can start on, in the group's calendar: from today on.
+ * A week that starts today begins as soon as it is published.
  * The user only picks from this list and never types a date.
  */
 export function upcomingStartDates(timeZone: string, count = 21, now = new Date()): DateOption[] {
   const today = localDate(now, timeZone);
   const [y, m, d] = today.split('-').map(Number);
   const options: DateOption[] = [];
-  for (let i = 1; i <= count; i++) {
+  for (let i = 0; i < count; i++) {
     // Noon UTC keeps the calendar day stable whatever the zone's offset.
     const date = new Date(Date.UTC(y, m - 1, d + i, 12));
     const value = date.toISOString().slice(0, 10);
     options.push({
       value,
-      label: `${WEEKDAYS[date.getUTCDay()]}, ${date.getUTCDate()}. ${date.getUTCMonth() + 1}.`,
+      label: `${i === 0 ? 'Danas, ' : ''}${WEEKDAYS[date.getUTCDay()]}, ${date.getUTCDate()}. ${date.getUTCMonth() + 1}.`,
     });
   }
   return options;
