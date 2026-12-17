@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { ApiService } from '../api/api.service';
+import { ApiService } from '@core/api/api.service';
 
 /** How many videos in the current group still wait for my vote; shown as a badge in the navigation. */
 @Injectable({ providedIn: 'root' })

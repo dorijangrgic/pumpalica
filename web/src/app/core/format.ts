@@ -1,4 +1,4 @@
-import { Challenge, ExerciseType, ExerciseUnit } from './api/models';
+import { Challenge, ExerciseType, ExerciseUnit } from '@core/api/models';
 
 /** Croatian plural: 1 bod, 2 boda, 5 bodova (21 bod, 22 boda, 25 bodova; 11–14 take "many"). */
 export function pluralHr(n: number, one: string, few: string, many: string): string {

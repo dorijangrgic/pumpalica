@@ -1,4 +1,11 @@
 using Pumpalica.Api.Common;
+using Pumpalica.Api.Features.Auth.ConfirmEmail;
+using Pumpalica.Api.Features.Auth.ForgotPassword;
+using Pumpalica.Api.Features.Auth.Login;
+using Pumpalica.Api.Features.Auth.Logout;
+using Pumpalica.Api.Features.Auth.Refresh;
+using Pumpalica.Api.Features.Auth.Register;
+using Pumpalica.Api.Features.Auth.ResetPassword;
 
 namespace Pumpalica.Api.Features.Auth;
 
@@ -30,8 +37,8 @@ public static class AuthEndpoints
                 (await service.ConfirmEmailAsync(request, ct)).ToHttpResult())
             .Validate<ConfirmEmailRequest>();
 
-        group.MapPost("/resend-confirmation", async (HttpContext http, IAuthService service, CancellationToken ct) =>
-                (await service.ResendConfirmationAsync(http.User.GetUserId(), ct)).ToHttpResult())
+        group.MapPost("/resend-confirmation", async (IAuthService service, CancellationToken ct) =>
+                (await service.ResendConfirmationAsync(ct)).ToHttpResult())
             .RequireAuthorization();
 
         group.MapPost("/forgot-password", async (ForgotPasswordRequest request, IAuthService service, CancellationToken ct) =>

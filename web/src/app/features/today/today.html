@@ -1,0 +1,39 @@
+<main class="page">
+  <app-header [subtitle]="subtitle()" />
+
+  @if (loading() && !today()) {
+    <app-spinner />
+  } @else if (error()) {
+    <app-alert class="mt-4" [message]="error()" />
+    <button type="button" class="btn-secondary mt-3 w-full" (click)="load()">Pokušaj ponovo</button>
+  } @else if (today(); as t) {
+    @if (auth.profile()?.emailConfirmed === false) {
+      <app-confirm-email-banner class="mb-4"
+        ><b>Potvrdi e-mail</b> da bi mogao/la slati videe.</app-confirm-email-banner
+      >
+    }
+
+    @if (week(); as w) {
+      <app-week-progress
+        [week]="w"
+        [todayChallengeId]="t.challenge?.id"
+        [timeZone]="groupTimeZone()"
+        [now]="now()"
+      />
+    }
+
+    @if (t.challenge; as c) {
+      <app-challenge-card class="mt-5" [challenge]="c" [deadlineAt]="t.deadlineAt" [now]="now()" />
+    } @else {
+      <app-no-challenge-card class="mt-5" [nextWeek]="nextWeek()" [timeZone]="groupTimeZone()" />
+    }
+
+    @if (t.members.length > 0) {
+      <app-group-today class="mt-4" [members]="t.members" [myUserId]="auth.profile()?.id" />
+    }
+
+    @if (reviews.count() > 0) {
+      <app-review-banner class="mt-4" [count]="reviews.count()" />
+    }
+  }
+</main>

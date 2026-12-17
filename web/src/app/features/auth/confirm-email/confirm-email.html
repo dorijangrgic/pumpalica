@@ -1,0 +1,25 @@
+<main class="page-plain flex flex-col items-center gap-4 pt-24 text-center">
+  @switch (state()) {
+    @case ('busy') {
+      <app-spinner />
+    }
+    @case ('done') {
+      <app-status-badge icon="check" />
+      <h1 class="text-[26px] font-bold tracking-[-0.02em]">E-mail je potvrđen</h1>
+      <p class="text-[15px] text-muted">Sad možeš slati videe i skupljati bodove.</p>
+      <a [routerLink]="auth.isLoggedIn() ? '/danas' : '/prijava'" class="btn-primary mt-4 w-full"
+        >Dalje</a
+      >
+    }
+    @case ('error') {
+      <h1 class="text-[26px] font-bold tracking-[-0.02em]">Potvrda nije uspjela</h1>
+      <app-alert [message]="error()" />
+      <a
+        [routerLink]="auth.isLoggedIn() ? '/profil' : '/prijava'"
+        class="btn-secondary mt-4 w-full"
+      >
+        {{ auth.isLoggedIn() ? 'Pošalji novi link iz profila' : 'Prijavi se' }}
+      </a>
+    }
+  }
+</main>

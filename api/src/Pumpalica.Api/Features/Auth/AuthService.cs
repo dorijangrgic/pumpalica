@@ -1,23 +1,20 @@
 using Microsoft.Extensions.Options;
-using Pumpalica.Api.Common.Abstractions;
 using Pumpalica.Api.Common;
+using Pumpalica.Api.Common.Abstractions;
+using Pumpalica.Api.Common.Identity;
 using Pumpalica.Api.Domain.Common;
 using Pumpalica.Api.Domain.Entities;
 using Pumpalica.Api.Domain.Enums;
+using Pumpalica.Api.Features.Auth.ConfirmEmail;
+using Pumpalica.Api.Features.Auth.ForgotPassword;
+using Pumpalica.Api.Features.Auth.Login;
+using Pumpalica.Api.Features.Auth.Logout;
+using Pumpalica.Api.Features.Auth.Refresh;
+using Pumpalica.Api.Features.Auth.Register;
+using Pumpalica.Api.Features.Auth.ResetPassword;
+using Pumpalica.Api.Features.Auth.Shared;
 
 namespace Pumpalica.Api.Features.Auth;
-
-public interface IAuthService
-{
-    Task<Result<AuthResponse>> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken);
-    Task<Result<AuthResponse>> LoginAsync(LoginRequest request, CancellationToken cancellationToken);
-    Task<Result<AuthResponse>> RefreshAsync(RefreshRequest request, CancellationToken cancellationToken);
-    Task<Result> LogoutAsync(LogoutRequest request, CancellationToken cancellationToken);
-    Task<Result> ConfirmEmailAsync(ConfirmEmailRequest request, CancellationToken cancellationToken);
-    Task<Result> ResendConfirmationAsync(int userId, CancellationToken cancellationToken);
-    Task<Result> ForgotPasswordAsync(ForgotPasswordRequest request, CancellationToken cancellationToken);
-    Task<Result> ResetPasswordAsync(ResetPasswordRequest request, CancellationToken cancellationToken);
-}
 
 internal sealed class AuthService(
     IAuthRepository repository,
@@ -26,6 +23,7 @@ internal sealed class AuthService(
     IAccessTokenProvider accessTokenProvider,
     ISecureTokenGenerator tokenGenerator,
     IEmailSender emailSender,
+    ICurrentUser currentUser,
     IOptions<AppOptions> appOptions,
     TimeProvider timeProvider) : IAuthService
 {
@@ -47,14 +45,8 @@ internal sealed class AuthService(
             return AuthErrors.UsernameTaken;
         }
 
-        var user = new User
-        {
-            Email = email,
-            Username = username,
-            PasswordHash = passwordHasher.Hash(request.Password),
-            TimeZone = TimeZones.IsValid(request.TimeZone) ? request.TimeZone! : TimeZones.Default,
-            CreatedAt = UtcNow
-        };
+        var timeZone = TimeZones.IsValid(request.TimeZone) ? request.TimeZone! : TimeZones.Default;
+        var user = User.Create(email, username, passwordHasher.Hash(request.Password), timeZone, UtcNow);
         repository.AddUser(user);
 
         var confirmationToken = AddUserToken(user, UserTokenPurpose.EmailConfirmation, TimeSpan.FromHours(_app.EmailConfirmationLifetimeHours));
@@ -70,28 +62,27 @@ internal sealed class AuthService(
     public async Task<Result<AuthResponse>> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
     {
         var login = request.Login.Trim();
-        var userResult = Text.LooksLikeEmail(login)
+        var user = Text.LooksLikeEmail(login)
             ? await repository.GetUserByEmailAsync(Text.NormalizeEmail(login), cancellationToken)
             : await repository.GetUserByUsernameAsync(Text.NormalizeUsername(login), cancellationToken);
-        if (userResult.IsFailure || !passwordHasher.Verify(request.Password, userResult.Value.PasswordHash))
+        if (user is null || !passwordHasher.Verify(request.Password, user.PasswordHash))
         {
             return AuthErrors.InvalidCredentials;
         }
 
-        var response = IssueTokens(userResult.Value);
+        var response = IssueTokens(user);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return response;
     }
 
     public async Task<Result<AuthResponse>> RefreshAsync(RefreshRequest request, CancellationToken cancellationToken)
     {
-        var tokenResult = await repository.GetRefreshTokenAsync(tokenGenerator.Hash(request.RefreshToken), cancellationToken);
-        if (tokenResult.IsFailure)
+        var current = await repository.GetRefreshTokenAsync(tokenGenerator.Hash(request.RefreshToken), cancellationToken);
+        if (current is null)
         {
             return AuthErrors.InvalidRefreshToken;
         }
 
-        var current = tokenResult.Value;
         if (current.IsRevoked)
         {
             // A revoked token was used again: assume it was stolen and end every session of this user.
@@ -113,10 +104,10 @@ internal sealed class AuthService(
 
     public async Task<Result> LogoutAsync(LogoutRequest request, CancellationToken cancellationToken)
     {
-        var tokenResult = await repository.GetRefreshTokenAsync(tokenGenerator.Hash(request.RefreshToken), cancellationToken);
-        if (tokenResult.IsSuccess && !tokenResult.Value.IsRevoked)
+        var token = await repository.GetRefreshTokenAsync(tokenGenerator.Hash(request.RefreshToken), cancellationToken);
+        if (token is { IsRevoked: false })
         {
-            tokenResult.Value.RevokedAt = UtcNow;
+            token.RevokedAt = UtcNow;
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
@@ -138,15 +129,14 @@ internal sealed class AuthService(
         return Result.Success();
     }
 
-    public async Task<Result> ResendConfirmationAsync(int userId, CancellationToken cancellationToken)
+    public async Task<Result> ResendConfirmationAsync(CancellationToken cancellationToken)
     {
-        var userResult = await repository.GetUserByIdAsync(userId, cancellationToken);
-        if (userResult.IsFailure)
+        var user = await repository.GetUserByIdAsync(currentUser.Id, cancellationToken);
+        if (user is null)
         {
-            return userResult.Error;
+            return CommonErrors.UserNotFound;
         }
 
-        var user = userResult.Value;
         if (user.EmailConfirmed)
         {
             return AuthErrors.EmailAlreadyConfirmed;
@@ -161,13 +151,12 @@ internal sealed class AuthService(
     public async Task<Result> ForgotPasswordAsync(ForgotPasswordRequest request, CancellationToken cancellationToken)
     {
         // Always succeeds, so the endpoint does not reveal which e-mails have an account.
-        var userResult = await repository.GetUserByEmailAsync(Text.NormalizeEmail(request.Email), cancellationToken);
-        if (userResult.IsFailure)
+        var user = await repository.GetUserByEmailAsync(Text.NormalizeEmail(request.Email), cancellationToken);
+        if (user is null)
         {
             return Result.Success();
         }
 
-        var user = userResult.Value;
         var token = AddUserToken(user, UserTokenPurpose.PasswordReset, TimeSpan.FromMinutes(_app.PasswordResetLifetimeMinutes));
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -194,42 +183,29 @@ internal sealed class AuthService(
 
     private async Task<Result<UserToken>> GetUsableTokenAsync(string token, UserTokenPurpose purpose, CancellationToken cancellationToken)
     {
-        var tokenResult = await repository.GetUserTokenAsync(tokenGenerator.Hash(token), purpose, cancellationToken);
-        if (tokenResult.IsFailure || !tokenResult.Value.IsUsable(UtcNow))
+        var userToken = await repository.GetUserTokenAsync(tokenGenerator.Hash(token), purpose, cancellationToken);
+        if (userToken is null || !userToken.IsUsable(UtcNow))
         {
             return AuthErrors.InvalidLinkToken;
         }
 
-        return tokenResult.Value;
+        return userToken;
     }
 
     private AuthResponse IssueTokens(User user)
     {
         var accessToken = accessTokenProvider.Create(user);
         var refreshToken = tokenGenerator.Generate();
-        var entity = new RefreshToken
-        {
-            User = user,
-            TokenHash = refreshToken.Hash,
-            CreatedAt = UtcNow,
-            ExpiresAt = UtcNow.AddHours(_app.RefreshTokenLifetimeHours)
-        };
+        var entity = RefreshToken.Create(user, refreshToken.Hash, UtcNow, UtcNow.AddHours(_app.RefreshTokenLifetimeHours));
         repository.AddRefreshToken(entity);
 
-        return new AuthResponse(accessToken.Token, accessToken.ExpiresAt, refreshToken.Value, entity.ExpiresAt);
+        return AuthResponse.Create(accessToken, refreshToken.Value, entity.ExpiresAt);
     }
 
     private string AddUserToken(User user, UserTokenPurpose purpose, TimeSpan lifetime)
     {
         var token = tokenGenerator.Generate();
-        repository.AddUserToken(new UserToken
-        {
-            User = user,
-            Purpose = purpose,
-            TokenHash = token.Hash,
-            CreatedAt = UtcNow,
-            ExpiresAt = UtcNow.Add(lifetime)
-        });
+        repository.AddUserToken(UserToken.Create(user, purpose, token.Hash, UtcNow, UtcNow.Add(lifetime)));
         return token.Value;
     }
 

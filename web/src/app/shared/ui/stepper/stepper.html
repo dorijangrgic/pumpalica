@@ -1,0 +1,19 @@
+<button
+  type="button"
+  class="flex size-10 items-center justify-center rounded-[10px] border border-line-2 bg-card"
+  [attr.aria-label]="('Manje ' + label()).trim()"
+  (click)="change(-1)"
+>
+  <app-icon name="minus" [size]="18" />
+</button>
+<output class="w-12 text-center text-[17px] font-bold tracking-[-0.02em]" aria-live="polite"
+  >{{ value() }}<span class="text-xs font-medium text-muted">{{ unit() }}</span></output
+>
+<button
+  type="button"
+  class="flex size-10 items-center justify-center rounded-[10px] border border-line-2 bg-card"
+  [attr.aria-label]="('Više ' + label()).trim()"
+  (click)="change(1)"
+>
+  <app-icon name="plus" [size]="18" />
+</button>

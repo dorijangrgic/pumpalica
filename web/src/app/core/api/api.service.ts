@@ -1,7 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom, Observable } from 'rxjs';
-import { environment } from '../../../environments/environment';
 import {
   AcceptInvitationResponse,
   ConfirmSubmissionRequest,
@@ -25,7 +24,8 @@ import {
   WeekDetails,
   WeekResults,
   WeekSummary,
-} from './models';
+} from '@core/api/models';
+import { environment } from '@env/environment';
 
 /** Typed calls to the Pumpalica API. Auth calls live in AuthService because they manage tokens. */
 @Injectable({ providedIn: 'root' })

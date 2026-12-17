@@ -7,181 +7,30 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
-import { ApiService } from '../../core/api/api.service';
-import { errorMessage } from '../../core/api/errors';
-import { Exercise, ExerciseType, SaveWeekRequest, WeekDetails } from '../../core/api/models';
-import { AuthService } from '../../core/auth/auth.service';
-import { CurrentGroupService } from '../../core/group/current-group.service';
-import { DateOption, localDate, upcomingStartDates } from '../../core/format';
-import { Icon } from '../../shared/icon';
-import { Spinner } from '../../shared/spinner';
+import { Router } from '@angular/router';
+import { ApiService } from '@core/api/api.service';
+import { errorMessage } from '@core/api/errors';
+import { Exercise, SaveWeekRequest, WeekDetails } from '@core/api/models';
+import { AuthService } from '@core/auth/auth.service';
+import { DateOption, localDate, upcomingStartDates } from '@core/format';
+import { CurrentGroupService } from '@core/group/current-group.service';
+import { Spinner } from '@shared/ui/spinner/spinner';
 
-interface DayRow {
-  type: ExerciseType;
-  title: string;
-  target: number;
-}
+import { DEFAULT_TARGETS, DEFAULT_WEEK, DayRow } from './day-row';
+import { PageHeader } from '@shared/ui/page-header/page-header';
+import { PlanDayRow } from './plan-day-row/plan-day-row';
+import { DeleteWeekButton } from './delete-week-button/delete-week-button';
+import { StartDatePicker } from './start-date-picker/start-date-picker';
+import { PlanSaveBar } from './plan-save-bar/plan-save-bar';
 
-const DEFAULT_TARGETS: Record<ExerciseType, number> = {
-  PushUp: 20,
-  Squat: 30,
-  Lunge: 20,
-  Crunch: 30,
-  JumpingJack: 40,
-  Burpee: 10,
-  Plank: 60,
-  Custom: 20,
-};
-
-const DEFAULT_WEEK: ExerciseType[] = [
-  'PushUp',
-  'Plank',
-  'Squat',
-  'Lunge',
-  'Burpee',
-  'Crunch',
-  'JumpingJack',
-];
 const WEEKDAYS = ['Ned', 'Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub'];
 
 /** Plan a week: pick the first day from a list, then one exercise and target per day. */
 @Component({
   selector: 'app-plan',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, Icon, RouterLink, Spinner],
-  template: `
-    <main class="page !pb-48">
-      <div class="flex items-center gap-3">
-        <a routerLink="/grupa" aria-label="Natrag" class="back-btn"
-          ><app-icon name="chevronLeft" [size]="20"
-        /></a>
-        <div>
-          <div class="text-xs font-medium text-muted">{{ groups.current()?.name }}</div>
-          <h1 class="title">{{ existing() ? 'Uredi tjedan' : 'Novi tjedan' }}</h1>
-        </div>
-      </div>
-
-      @if (loading()) {
-        <app-spinner />
-      } @else {
-        <label
-          class="mt-[18px] flex items-center justify-between rounded-[14px] border border-line bg-card px-4 py-3 text-sm"
-        >
-          <span class="text-muted">Početak</span>
-          <select
-            class="max-w-[60%] appearance-none bg-transparent text-right font-semibold text-ink"
-            name="startDate"
-            [ngModel]="startDate()"
-            (ngModelChange)="startDate.set($event)"
-          >
-            @for (o of dateOptions(); track o.value) {
-              <option [value]="o.value">{{ o.label }}</option>
-            }
-          </select>
-        </label>
-
-        <ol class="mt-3 flex flex-col gap-2">
-          @for (row of rows(); track $index; let i = $index) {
-            <li
-              class="flex flex-col gap-2 rounded-[14px] border border-line bg-card py-2 pr-2 pl-3.5"
-            >
-              <div class="flex items-center gap-2.5">
-                <span class="w-[34px] text-[13px] font-bold text-muted">{{ dayLabels()[i] }}</span>
-                <select
-                  class="h-10 min-w-0 flex-1 rounded-[10px] border border-line-2 bg-[#FAF9F6] px-2.5 text-sm font-semibold text-ink"
-                  [attr.aria-label]="'Vježba za ' + dayLabels()[i]"
-                  [ngModel]="row.type"
-                  (ngModelChange)="setType(i, $event)"
-                >
-                  @for (e of exercises(); track e.type) {
-                    <option [value]="e.type">{{ e.name }}</option>
-                  }
-                </select>
-                <button
-                  type="button"
-                  class="flex size-10 items-center justify-center rounded-[10px] border border-line-2 bg-card"
-                  [attr.aria-label]="'Smanji za ' + dayLabels()[i]"
-                  (click)="adjust(i, -1)"
-                >
-                  <app-icon name="minus" [size]="18" />
-                </button>
-                <span class="w-11 text-center text-[17px] font-bold tracking-[-0.02em]"
-                  >{{ row.target
-                  }}<span class="text-xs font-medium text-muted">{{ unitOf(row.type) }}</span></span
-                >
-                <button
-                  type="button"
-                  class="flex size-10 items-center justify-center rounded-[10px] border border-line-2 bg-card"
-                  [attr.aria-label]="'Povećaj za ' + dayLabels()[i]"
-                  (click)="adjust(i, 1)"
-                >
-                  <app-icon name="plus" [size]="18" />
-                </button>
-              </div>
-              @if (row.type === 'Custom') {
-                <input
-                  class="input ml-[44px] h-10 text-sm"
-                  type="text"
-                  maxlength="80"
-                  placeholder="Naziv vježbe, npr. Zgibovi"
-                  [attr.aria-label]="'Naziv vježbe za ' + dayLabels()[i]"
-                  [ngModel]="row.title"
-                  (ngModelChange)="setTitle(i, $event)"
-                />
-              }
-            </li>
-          }
-        </ol>
-
-        @if (existing()) {
-          <button
-            type="button"
-            class="mt-4 w-full py-2 text-sm font-semibold text-fail"
-            (click)="remove()"
-          >
-            Obriši tjedan
-          </button>
-        }
-      }
-
-      <div
-        class="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/95 backdrop-blur"
-        style="padding-bottom: max(env(safe-area-inset-bottom), 1.25rem)"
-      >
-        <div class="mx-auto flex max-w-md flex-col gap-2.5 px-5 pt-3">
-          @if (error()) {
-            <p class="error-box" role="alert">{{ error() }}</p>
-          }
-          <p class="text-center text-[13px] text-muted">
-            Svi u grupi dobit će obavijest kad objaviš plan.
-          </p>
-          <div class="grid grid-cols-[auto_1fr] gap-2.5">
-            @if (existing()?.status !== 'Scheduled') {
-              <button
-                type="button"
-                class="btn-secondary px-4"
-                [disabled]="busy()"
-                (click)="save(false)"
-              >
-                Spremi nacrt
-              </button>
-            }
-            <button
-              type="button"
-              class="btn-primary"
-              [class.col-span-2]="existing()?.status === 'Scheduled'"
-              [disabled]="busy() || loading()"
-              (click)="save(true)"
-            >
-              {{ existing()?.status === 'Scheduled' ? 'Spremi promjene' : 'Objavi tjedan' }}
-            </button>
-          </div>
-        </div>
-      </div>
-    </main>
-  `,
+  imports: [DeleteWeekButton, PageHeader, PlanDayRow, PlanSaveBar, Spinner, StartDatePicker],
+  templateUrl: './plan.html',
 })
 export class Plan implements OnInit {
   protected readonly groups = inject(CurrentGroupService);
@@ -257,24 +106,6 @@ export class Plan implements OnInit {
     }
   }
 
-  protected unitOf(type: ExerciseType): string {
-    return this.exercises().find((e) => e.type === type)?.unit === 'Seconds' ? 's' : '×';
-  }
-
-  protected setType(i: number, type: ExerciseType): void {
-    this.updateRow(i, { type, target: DEFAULT_TARGETS[type] });
-  }
-
-  protected setTitle(i: number, title: string): void {
-    this.updateRow(i, { title });
-  }
-
-  protected adjust(i: number, direction: number): void {
-    const row = this.rows()[i];
-    const step = this.unitOf(row.type) === 's' ? 10 : 5;
-    this.updateRow(i, { target: Math.max(step, row.target + direction * step) });
-  }
-
   protected async save(publish: boolean): Promise<void> {
     const missingTitle = this.rows().findIndex((r) => r.type === 'Custom' && !r.title.trim());
     if (missingTitle >= 0) {
@@ -302,19 +133,6 @@ export class Plan implements OnInit {
     }
   }
 
-  protected async remove(): Promise<void> {
-    const week = this.existing();
-    if (!week || !confirm('Obrisati ovaj tjedan?')) {
-      return;
-    }
-    try {
-      await this.api.deleteWeek(week.id);
-      await this.router.navigateByUrl('/grupa');
-    } catch (e) {
-      this.error.set(errorMessage(e));
-    }
-  }
-
   private request(): SaveWeekRequest {
     return {
       startDate: this.startDate(),
@@ -328,7 +146,7 @@ export class Plan implements OnInit {
     };
   }
 
-  private updateRow(i: number, patch: Partial<DayRow>): void {
-    this.rows.update((rows) => rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  protected updateRow(i: number, row: DayRow): void {
+    this.rows.update((rows) => rows.map((r, j) => (j === i ? row : r)));
   }
 }

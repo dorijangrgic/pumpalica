@@ -1,0 +1,24 @@
+<div class="flex justify-between text-sm">
+  <span class="font-semibold">Grupa danas</span>
+  <span class="text-muted">{{ doneCount() }} od {{ members().length }} gotovo</span>
+</div>
+<ul class="grid grid-cols-5 gap-y-3">
+  @for (m of members(); track m.userId) {
+    <li class="flex min-w-0 flex-col items-center gap-1.5">
+      <span class="relative">
+        <app-avatar [userId]="m.userId" [name]="m.username" [size]="46" />
+        @if (m.doneToday) {
+          <span
+            class="absolute -right-0.5 -bottom-0.5 flex size-[18px] items-center justify-center rounded-full border-2 border-white bg-pass text-white"
+          >
+            <app-icon name="check" [size]="11" />
+          </span>
+        }
+      </span>
+      <span class="w-full truncate text-center text-xs text-ink-2">
+        {{ m.userId === myUserId() ? 'Ti' : m.username }}
+        <span class="sr-only">{{ m.doneToday ? '(gotovo)' : '(još nije)' }}</span>
+      </span>
+    </li>
+  }
+</ul>

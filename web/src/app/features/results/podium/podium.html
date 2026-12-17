@@ -1,0 +1,18 @@
+@for (p of places(); track p.standing.userId) {
+  <div class="flex flex-1 flex-col items-center gap-2">
+    <app-avatar
+      [userId]="p.standing.userId"
+      [name]="p.standing.username"
+      [size]="p.first ? 56 : 48"
+    />
+    <div class="max-w-full truncate text-[15px] font-semibold">{{ nameOf(p.standing) }}</div>
+    <div class="text-[13px] text-muted">{{ points(p.standing.points) }}</div>
+    <div
+      class="flex w-full justify-center rounded-t-[14px] pt-3 text-[28px] font-bold tracking-[-0.02em]"
+      [class]="p.first ? 'bg-brand text-white' : 'bg-[#E7E3DC] text-ink-2'"
+      [style.height.px]="p.height"
+    >
+      {{ p.standing.rank }}
+    </div>
+  </div>
+}

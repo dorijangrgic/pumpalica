@@ -1,0 +1,14 @@
+<button
+  type="submit"
+  [class]="'btn-' + variant()"
+  [class.h-[52px]]="size() === 'md'"
+  [class.text-base]="size() === 'md'"
+  [disabled]="busy() || disabled()"
+  [attr.aria-busy]="busy()"
+>
+  @if (busy() && busyLabel()) {
+    {{ busyLabel() }}
+  } @else {
+    <ng-content />
+  }
+</button>

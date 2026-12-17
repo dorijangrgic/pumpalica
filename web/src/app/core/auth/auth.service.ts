@@ -2,10 +2,10 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { environment } from '../../../environments/environment';
-import { ApiService } from '../api/api.service';
-import { AuthResponse, LoginRequest, RegisterRequest, UserProfile } from '../api/models';
-import { PushService } from '../push/push.service';
+import { ApiService } from '@core/api/api.service';
+import { AuthResponse, LoginRequest, RegisterRequest, UserProfile } from '@core/api/models';
+import { PushService } from '@core/push/push.service';
+import { environment } from '@env/environment';
 
 interface Session {
   accessToken: string;

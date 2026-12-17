@@ -35,9 +35,14 @@ web/src/app/
 │   ├── video/     # upload na Blob preko SAS linka, AI analiza (stub)
 │   ├── push/      # Web Push: uključivanje, iOS upute, veza pretplate s prijavljenim korisnikom
 │   └── format.ts  # datumi u zoni korisnika/grupe, hrvatska množina, boje avatara
-├── features/      # ekrani: auth, onboarding, danas, snimanje, ocijeni, poredak, grupa, plan, rezultati, profil
-└── shared/        # ljuska s donjom navigacijom, zaglavlje s izborom grupe, ikone, avatar
+├── features/      # ekran = stranica + podmape s komponentama akcija (npr. group/add-member-form)
+└── shared/
+    ├── layout/    # ljuska s donjom navigacijom, zaglavlje s izborom grupe, banner za novu verziju
+    └── ui/        # male konfigurabilne komponente: alert, form-field, submit-button, page-header,
+                   #   stepper, segmented-control, status-badge, avatar, icon, spinner...
 ```
+
+Svaka komponenta ima `.ts` + `.html` (`templateUrl`), `OnPush`, a `.scss` samo ako treba stil koji Tailwind ne pokriva. Importi koriste aliase `@core`, `@shared`, `@features`, `@env`. Pravila su u [`DEVELOPMENT_GUIDELINES.md`](../DEVELOPMENT_GUIDELINES.md).
 
 Rute su na hrvatskom jer se pojavljuju u linkovima iz mailova: `/prijava`, `/registracija`, `/pozivnica/:token`, `/potvrda-emaila`, `/nova-lozinka`, `/danas`, `/ocijeni`, `/poredak`, `/grupa`, `/plan`, `/snimanje/:id`, `/tjedan/:id/rezultati`, `/profil`.
 

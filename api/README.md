@@ -31,19 +31,22 @@ api/
 ├── Pumpalica.slnx
 ├── docker-compose.yml
 └── src/Pumpalica.Api/
-    ├── Program.cs
-    ├── Domain/            # entiteti, enumi, Result/Error, pravila igre (bodovanje, presuda, poredak)
+    ├── Program.cs, ApiSetup.cs
+    ├── Domain/            # entiteti (privatni konstruktor + static Create), enumi, Result/Error, pravila igre
     ├── Features/          # jedan slice po mapi: Auth, Users, Groups, Invitations, Weeks,
-    │   └── <Slice>/       #   Submissions, Leaderboards, Push, Lifecycle
-    │       ├── *Endpoints.cs, *Contracts.cs, *Validators.cs, *Errors.cs
-    │       └── *Service.cs, I*Repository.cs, *Repository.cs
-    ├── Common/            # ProblemDetails mapiranje, exception handler, validacijski filter, JSON vrijeme, apstrakcije
-    └── Infrastructure/    # DbContext, EF konfiguracije, migracije, PBKDF2, JWT, e-mail, stubovi
+    │   ├── FeatureSetup.cs  #   Submissions, Leaderboards, Push, Lifecycle (eksplicitna DI registracija)
+    │   └── <Slice>/
+    │       ├── <Slice>Endpoints.cs, I<Slice>Service.cs, <Slice>Service.cs
+    │       ├── I<Slice>Repository.cs, <Slice>Repository.cs, <Slice>Errors.cs
+    │       ├── <Akcija>/  # npr. Create/: CreateGroupRequest, CreateGroupRequestValidator, ...
+    │       └── Shared/    # odgovori koje koristi više akcija
+    ├── Common/            # ICurrentUser, ProblemDetails mapiranje, exception handler, validacija, JSON vrijeme, apstrakcije
+    └── Infrastructure/    # InfrastructureSetup.cs, DbContext, EF konfiguracije, migracije, PBKDF2, JWT, e-mail, storage, push
 ```
 
-Tok poziva je uvijek endpoint → servis → repozitorij → DbContext. Servisi i repozitoriji vraćaju `Result`/`Result<T>` umjesto bacanja iznimki. Neuhvaćene iznimke hvata jedan `GlobalExceptionHandler` i vraća 500 ProblemDetails.
+Tok poziva je uvijek endpoint → servis → repozitorij → DbContext. Servisi vraćaju `Result`/`Result<T>` umjesto bacanja iznimki; repozitoriji vraćaju `null`/listu direktno kao `Task` (bez `await`), a servis provjerava postojanje. Pravila su u [`DEVELOPMENT_GUIDELINES.md`](../DEVELOPMENT_GUIDELINES.md). Neuhvaćene iznimke hvata jedan `GlobalExceptionHandler` i vraća 500 ProblemDetails.
 
-EF Core: nazivi tablica i stupaca u `snake_case` dolaze iz paketa `EFCore.NamingConventions` (`UseSnakeCaseNamingConvention`). Tablice su u jednini jer `DbContext` nema `DbSet` svojstava, pa je ime tablice ime klase entiteta, a repozitoriji koriste `db.Set<T>()`. Upiti su po defaultu `NoTracking`; repozitorij koji vraća entitet za izmjenu koristi `AsTracking()`.
+EF Core: nazivi tablica i stupaca u `snake_case` dolaze iz paketa `EFCore.NamingConventions` (`UseSnakeCaseNamingConvention`). Tablice su u jednini jer `DbContext` nema `DbSet` svojstava, pa je ime tablice ime klase entiteta, a repozitoriji koriste `db.Set<T>()`. Upiti su po defaultu `NoTracking` i takve metode završavaju na `ReadOnly`; metoda koja vraća entitet za izmjenu koristi `AsTracking()`.
 
 ## Greške i HTTP statusi
 

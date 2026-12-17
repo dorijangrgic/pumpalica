@@ -2,6 +2,18 @@ namespace Pumpalica.Api.Domain.Entities;
 
 public class RefreshToken
 {
+    private RefreshToken()
+    {
+    }
+
+    public static RefreshToken Create(User user, string tokenHash, DateTime createdAt, DateTime expiresAt) => new()
+    {
+        User = user,
+        TokenHash = tokenHash,
+        CreatedAt = createdAt,
+        ExpiresAt = expiresAt
+    };
+
     public int Id { get; set; }
     public int UserId { get; set; }
     public User User { get; set; } = null!;

@@ -1,0 +1,33 @@
+@let s = submission();
+<div class="relative flex h-[380px] items-center justify-center bg-[#2A2724]">
+  @if (failed()) {
+    <p class="px-8 text-center text-sm text-white/70">
+      Video se ne može učitati. Možda je upload bio prazan ili ga ovaj preglednik ne podržava.
+    </p>
+  } @else if (video.value(); as v) {
+    <video
+      [src]="v.url"
+      class="size-full object-contain"
+      controls
+      playsinline
+      preload="metadata"
+      (error)="playbackFailed.set(true)"
+    ></video>
+  } @else {
+    <app-spinner />
+  }
+  @if (s.aiResult !== null) {
+    <span
+      class="absolute top-3.5 left-3.5 rounded-full px-3 py-1.5 text-[13px] font-bold"
+      [class]="s.aiVerdict === 'Pass' ? 'bg-pass-soft text-pass' : 'bg-warn-soft text-warn-ink'"
+      >Rezultat: {{ s.aiResult }} / {{ s.target }}{{ unit() }}</span
+    >
+  }
+</div>
+<div class="flex items-center gap-3 px-[18px] py-4">
+  <app-avatar [userId]="s.userId" [name]="s.username" [size]="40" />
+  <div>
+    <div class="text-base font-semibold">{{ s.username }}</div>
+    <div class="text-[13px] text-muted">{{ sentAt() }}</div>
+  </div>
+</div>

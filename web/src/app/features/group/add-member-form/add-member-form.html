@@ -1,0 +1,24 @@
+<form class="flex flex-col gap-2.5" (ngSubmit)="submit()">
+  <app-form-field label="Dodaj korisničkim imenom ili pozovi e-mailom">
+    <input
+      class="input"
+      type="text"
+      name="member"
+      placeholder="ivana ili prijatelj@primjer.hr"
+      autocomplete="off"
+      autocapitalize="none"
+      spellcheck="false"
+      required
+      [(ngModel)]="value"
+    />
+  </app-form-field>
+  <app-submit-button variant="outline" [busy]="busy()" [disabled]="!value.trim()">
+    @if (isEmail()) {
+      <app-icon name="mail" [size]="20" /> Pošalji pozivnicu
+    } @else {
+      <app-icon name="plus" [size]="20" /> Dodaj u grupu
+    }
+  </app-submit-button>
+  <app-alert tone="success" [message]="note()" />
+  <app-alert [message]="error()" />
+</form>

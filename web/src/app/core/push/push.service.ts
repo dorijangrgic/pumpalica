@@ -1,8 +1,8 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { SwPush } from '@angular/service-worker';
 import { firstValueFrom } from 'rxjs';
-import { environment } from '../../../environments/environment';
-import { ApiService } from '../api/api.service';
+import { ApiService } from '@core/api/api.service';
+import { environment } from '@env/environment';
 
 /** What the profile screen can offer for notifications on this device. */
 export type PushState =

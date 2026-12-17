@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
-import { ApiService } from '../api/api.service';
-import { GroupSummary } from '../api/models';
-import { AuthService } from '../auth/auth.service';
+import { ApiService } from '@core/api/api.service';
+import { GroupSummary } from '@core/api/models';
+import { AuthService } from '@core/auth/auth.service';
 
 const STORAGE_KEY = 'pumpalica.group';
 

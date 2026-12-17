@@ -1,0 +1,30 @@
+<main class="page">
+  <app-header subtitle="Poredak" />
+
+  <app-segmented-control aria-label="Razdoblje" [options]="tabs" [(value)]="period" />
+
+  <p class="mt-3.5 mb-2 text-[13px] text-muted">{{ rangeLabel() }}</p>
+
+  @if (loading()) {
+    <app-spinner />
+  } @else if (error()) {
+    <app-alert [message]="error()" />
+  } @else if (board(); as b) {
+    @if (b.entries.length === 0) {
+      <p class="card p-5 text-[15px] text-muted">Još nema bodova u ovom razdoblju.</p>
+    }
+    <ol class="flex flex-col gap-2">
+      @for (e of b.entries; track e.userId) {
+        <li><app-leaderboard-row [entry]="e" [myUserId]="myId()" /></li>
+      }
+    </ol>
+  }
+
+  @if (lastFinished(); as w) {
+    <a
+      [routerLink]="['/tjedan', w.id, 'rezultati']"
+      class="mt-4 block text-center text-sm font-semibold"
+      >Rezultati prošlog tjedna →</a
+    >
+  }
+</main>

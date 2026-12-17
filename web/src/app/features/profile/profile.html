@@ -1,0 +1,24 @@
+<main class="page">
+  <app-page-header title="Profil" backLink="/danas" />
+
+  @if (auth.profile(); as me) {
+    <div class="mt-6 flex items-center gap-4">
+      <app-avatar [userId]="me.id" [name]="me.username" [size]="56" />
+      <div class="min-w-0">
+        <div class="truncate text-lg font-bold">{{ me.username }}</div>
+        <div class="truncate text-sm text-muted">{{ me.email }}</div>
+      </div>
+    </div>
+
+    @if (!me.emailConfirmed) {
+      <app-confirm-email-banner class="mt-4">E-mail još nije potvrđen.</app-confirm-email-banner>
+    }
+
+    <app-profile-form class="mt-5" />
+    <app-push-settings class="mt-4" />
+
+    <button type="button" class="btn-secondary mt-6 w-full" (click)="auth.logout()">
+      <app-icon name="logout" [size]="20" /> Odjavi se
+    </button>
+  }
+</main>

@@ -1,0 +1,26 @@
+<form class="card flex flex-col gap-3.5 p-5" (ngSubmit)="save()">
+  <app-form-field label="Korisničko ime">
+    <input
+      class="input"
+      type="text"
+      name="username"
+      minlength="3"
+      maxlength="20"
+      required
+      [(ngModel)]="username"
+    />
+  </app-form-field>
+  <app-form-field label="Podsjetnik svaki dan u">
+    <input class="input" type="time" name="reminder" required [(ngModel)]="reminder" />
+  </app-form-field>
+  <app-form-field label="Vremenska zona">
+    <select class="input" name="timeZone" [(ngModel)]="timeZone">
+      @for (z of zones; track z) {
+        <option [value]="z">{{ z }}</option>
+      }
+    </select>
+  </app-form-field>
+  <app-alert tone="success" [message]="saved() ? 'Spremljeno.' : null" />
+  <app-alert [message]="error()" />
+  <app-submit-button size="md" [busy]="busy()">Spremi</app-submit-button>
+</form>

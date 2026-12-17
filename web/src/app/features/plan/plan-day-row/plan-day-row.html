@@ -1,0 +1,32 @@
+<div class="flex items-center gap-2.5">
+  <span class="w-[34px] text-[13px] font-bold text-muted">{{ dayLabel() }}</span>
+  <select
+    class="h-10 min-w-0 flex-1 rounded-[10px] border border-line-2 bg-[#FAF9F6] px-2.5 text-sm font-semibold text-ink"
+    [attr.aria-label]="'Vježba za ' + dayLabel()"
+    [ngModel]="row().type"
+    (ngModelChange)="setType($event)"
+  >
+    @for (e of exercises(); track e.type) {
+      <option [value]="e.type">{{ e.name }}</option>
+    }
+  </select>
+  <app-stepper
+    [value]="row().target"
+    (valueChange)="setTarget($event)"
+    [step]="step()"
+    [min]="step()"
+    [unit]="isSeconds() ? 's' : '×'"
+    [label]="'za ' + dayLabel()"
+  />
+</div>
+@if (row().type === 'Custom') {
+  <input
+    class="input ml-[44px] h-10 text-sm"
+    type="text"
+    maxlength="80"
+    placeholder="Naziv vježbe, npr. Zgibovi"
+    [attr.aria-label]="'Naziv vježbe za ' + dayLabel()"
+    [ngModel]="row().title"
+    (ngModelChange)="setTitle($event)"
+  />
+}

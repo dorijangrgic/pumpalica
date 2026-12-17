@@ -1,21 +1,17 @@
-using System.Net;
 using Microsoft.Extensions.Options;
-using Pumpalica.Api.Common.Abstractions;
 using Pumpalica.Api.Common;
+using Pumpalica.Api.Common.Abstractions;
+using Pumpalica.Api.Common.Identity;
 using Pumpalica.Api.Domain.Common;
 using Pumpalica.Api.Domain.Entities;
 using Pumpalica.Api.Domain.Enums;
 using Pumpalica.Api.Domain.Rules;
+using Pumpalica.Api.Features.Invitations.Accept;
+using Pumpalica.Api.Features.Invitations.Invite;
+using Pumpalica.Api.Features.Invitations.Preview;
+using Pumpalica.Api.Features.Invitations.Shared;
 
 namespace Pumpalica.Api.Features.Invitations;
-
-public interface IInvitationService
-{
-    Task<Result<InvitationResponse>> InviteAsync(int userId, int groupId, CreateInvitationRequest request, CancellationToken cancellationToken);
-    Task<Result<IReadOnlyList<InvitationResponse>>> GetPendingAsync(int userId, int groupId, CancellationToken cancellationToken);
-    Task<Result<InvitationPreviewResponse>> PreviewAsync(string token, CancellationToken cancellationToken);
-    Task<Result<AcceptInvitationResponse>> AcceptAsync(int userId, string token, CancellationToken cancellationToken);
-}
 
 internal sealed class InvitationService(
     IInvitationRepository repository,
@@ -23,6 +19,7 @@ internal sealed class InvitationService(
     ISecureTokenGenerator tokenGenerator,
     IEmailSender emailSender,
     INotificationPublisher notifications,
+    ICurrentUser currentUser,
     IOptions<AppOptions> appOptions,
     IOptions<GameRules> gameRules,
     TimeProvider timeProvider) : IInvitationService
@@ -32,17 +29,16 @@ internal sealed class InvitationService(
 
     private DateTime UtcNow => timeProvider.GetUtcNow().UtcDateTime;
 
-    public async Task<Result<InvitationResponse>> InviteAsync(int userId, int groupId, CreateInvitationRequest request, CancellationToken cancellationToken)
+    public async Task<Result<InvitationResponse>> InviteAsync(int groupId, CreateInvitationRequest request, CancellationToken cancellationToken)
     {
-        var groupResult = await repository.GetGroupWithMembersAsync(groupId, cancellationToken);
-        if (groupResult.IsFailure)
+        var group = await repository.GetGroupWithMembersAsync(groupId, cancellationToken);
+        if (group is null)
         {
-            return groupResult.Error;
+            return CommonErrors.GroupNotFound;
         }
 
-        var group = groupResult.Value;
         var activeMembers = group.Members.Where(m => m.IsActive).ToList();
-        var inviter = activeMembers.SingleOrDefault(m => m.UserId == userId);
+        var inviter = activeMembers.SingleOrDefault(m => m.UserId == currentUser.Id);
         if (inviter is null)
         {
             return CommonErrors.NotGroupMember;
@@ -62,42 +58,31 @@ internal sealed class InvitationService(
         await RevokePendingInvitationsAsync(groupId, email, cancellationToken);
 
         var token = tokenGenerator.Generate();
-        var invitation = new Invitation
-        {
-            GroupId = groupId,
-            Email = email,
-            TokenHash = token.Hash,
-            InvitedById = userId,
-            CreatedAt = UtcNow,
-            ExpiresAt = UtcNow.AddDays(_rules.InvitationValidDays)
-        };
+        var invitation = Invitation.Create(groupId, email, token.Hash, inviter.UserId, UtcNow, UtcNow.AddDays(_rules.InvitationValidDays));
         repository.Add(invitation);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var link = $"{_app.FrontendBaseUrl}/pozivnica/{Uri.EscapeDataString(token.Value)}";
-        await emailSender.SendAsync(InvitationEmail(email, inviter.User.Username, group.Name, link), cancellationToken);
+        await emailSender.SendAsync(InvitationEmails.Invitation(email, inviter.User.Username, group.Name, link), cancellationToken);
 
-        return new InvitationResponse(invitation.Id, email, inviter.User.Username, invitation.CreatedAt, invitation.ExpiresAt);
+        return InvitationResponse.From(invitation, inviter.User.Username);
     }
 
-    public async Task<Result<IReadOnlyList<InvitationResponse>>> GetPendingAsync(int userId, int groupId, CancellationToken cancellationToken)
+    public async Task<Result<IReadOnlyList<InvitationResponse>>> GetPendingAsync(int groupId, CancellationToken cancellationToken)
     {
-        var groupResult = await repository.GetGroupWithMembersAsync(groupId, cancellationToken);
-        if (groupResult.IsFailure)
+        var group = await repository.GetGroupWithMembersAsync(groupId, cancellationToken);
+        if (group is null)
         {
-            return groupResult.Error;
+            return CommonErrors.GroupNotFound;
         }
 
-        if (!groupResult.Value.Members.Any(m => m.UserId == userId && m.IsActive))
+        if (!group.Members.Any(m => m.UserId == currentUser.Id && m.IsActive))
         {
             return CommonErrors.NotGroupMember;
         }
 
-        var pending = await repository.GetPendingForGroupAsync(groupId, UtcNow, cancellationToken);
-        IReadOnlyList<InvitationResponse> response = pending
-            .Select(i => new InvitationResponse(i.Id, i.Email, i.InvitedBy.Username, i.CreatedAt, i.ExpiresAt))
-            .ToList();
-        return Result.Success(response);
+        var pending = await repository.GetPendingForGroupReadOnlyAsync(groupId, UtcNow, cancellationToken);
+        return Result.Success<IReadOnlyList<InvitationResponse>>(pending.Select(InvitationResponse.From).ToList());
     }
 
     public async Task<Result<InvitationPreviewResponse>> PreviewAsync(string token, CancellationToken cancellationToken)
@@ -110,10 +95,10 @@ internal sealed class InvitationService(
 
         var invitation = invitationResult.Value;
         var hasAccount = await repository.UserExistsAsync(invitation.Email, cancellationToken);
-        return new InvitationPreviewResponse(invitation.Group.Name, invitation.InvitedBy.Username, invitation.Email, hasAccount, invitation.ExpiresAt);
+        return InvitationPreviewResponse.From(invitation, hasAccount);
     }
 
-    public async Task<Result<AcceptInvitationResponse>> AcceptAsync(int userId, string token, CancellationToken cancellationToken)
+    public async Task<Result<AcceptInvitationResponse>> AcceptAsync(string token, CancellationToken cancellationToken)
     {
         var invitationResult = await GetPendingInvitationAsync(token, cancellationToken);
         if (invitationResult.IsFailure)
@@ -121,27 +106,25 @@ internal sealed class InvitationService(
             return invitationResult.Error;
         }
 
-        var userResult = await repository.GetUserByIdAsync(userId, cancellationToken);
-        if (userResult.IsFailure)
+        var user = await repository.GetUserByIdAsync(currentUser.Id, cancellationToken);
+        if (user is null)
         {
-            return userResult.Error;
+            return CommonErrors.UserNotFound;
         }
 
         var invitation = invitationResult.Value;
-        var user = userResult.Value;
         if (user.Email != invitation.Email)
         {
             return InvitationErrors.WrongAccount;
         }
 
-        var groupResult = await repository.GetGroupWithMembersAsync(invitation.GroupId, cancellationToken);
-        if (groupResult.IsFailure)
+        var group = await repository.GetGroupWithMembersAsync(invitation.GroupId, cancellationToken);
+        if (group is null)
         {
-            return groupResult.Error;
+            return CommonErrors.GroupNotFound;
         }
 
-        var group = groupResult.Value;
-        var joinResult = Join(group, userId);
+        var joinResult = Join(group, user.Id);
         if (joinResult.IsFailure)
         {
             return joinResult.Error;
@@ -151,10 +134,10 @@ internal sealed class InvitationService(
         user.EmailConfirmed = true; // the invitation link proves the user owns this e-mail
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        var otherMembers = group.Members.Where(m => m.IsActive && m.UserId != userId).Select(m => m.UserId).ToList();
+        var otherMembers = group.Members.Where(m => m.IsActive && m.UserId != user.Id).Select(m => m.UserId).ToList();
         await notifications.PublishAsync(otherMembers, Notifications.MemberJoined(group.Id, user.Username), cancellationToken);
 
-        return new AcceptInvitationResponse(group.Id, group.Name);
+        return AcceptInvitationResponse.From(group);
     }
 
     private Result Join(Group group, int userId)
@@ -172,25 +155,23 @@ internal sealed class InvitationService(
 
         if (existing is not null)
         {
-            existing.LeftAt = null;
-            existing.Role = GroupRole.Member;
-            existing.JoinedAt = UtcNow;
+            existing.Rejoin(UtcNow);
             return Result.Success();
         }
 
-        group.Members.Add(new GroupMember { UserId = userId, Role = GroupRole.Member, JoinedAt = UtcNow });
+        group.Members.Add(GroupMember.Create(userId, GroupRole.Member, UtcNow));
         return Result.Success();
     }
 
     private async Task<Result<Invitation>> GetPendingInvitationAsync(string token, CancellationToken cancellationToken)
     {
-        var invitationResult = await repository.GetByTokenHashAsync(tokenGenerator.Hash(token), cancellationToken);
-        if (invitationResult.IsFailure || !invitationResult.Value.IsPending(UtcNow))
+        var invitation = await repository.GetByTokenHashAsync(tokenGenerator.Hash(token), cancellationToken);
+        if (invitation is null || !invitation.IsPending(UtcNow))
         {
             return InvitationErrors.NotFound;
         }
 
-        return invitationResult.Value;
+        return invitation;
     }
 
     private async Task RevokePendingInvitationsAsync(int groupId, string email, CancellationToken cancellationToken)
@@ -201,10 +182,4 @@ internal sealed class InvitationService(
             invitation.RevokedAt = UtcNow;
         }
     }
-
-    private static EmailMessage InvitationEmail(string to, string inviter, string groupName, string link) => new(
-        to,
-        $"{inviter} te poziva u grupu {groupName}",
-        $"<p>{WebUtility.HtmlEncode(inviter)} te poziva u Pumpalica grupu <b>{WebUtility.HtmlEncode(groupName)}</b>.</p><p><a href=\"{link}\">Pridruži se</a> (link vrijedi 7 dana).</p>",
-        $"{inviter} te poziva u Pumpalica grupu {groupName}. Pridruži se: {link}");
 }

@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { AuthService } from './core/auth/auth.service';
-import { PushService } from './core/push/push.service';
-import { UpdateBanner } from './shared/update-banner';
+import { AuthService } from '@core/auth/auth.service';
+import { PushService } from '@core/push/push.service';
+import { UpdateBanner } from '@shared/layout/update-banner/update-banner';
 
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterOutlet, UpdateBanner],
-  template: `<router-outlet /><app-update-banner />`,
+  templateUrl: './app.html',
 })
 export class App {
   constructor() {

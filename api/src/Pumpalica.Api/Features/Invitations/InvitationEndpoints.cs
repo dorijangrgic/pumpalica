@@ -12,8 +12,8 @@ public static class InvitationEndpoints
         group.MapGet("/{token}", async (string token, IInvitationService service, CancellationToken ct) =>
             (await service.PreviewAsync(token, ct)).ToHttpResult());
 
-        group.MapPost("/{token}/accept", async (string token, HttpContext http, IInvitationService service, CancellationToken ct) =>
-                (await service.AcceptAsync(http.User.GetUserId(), token, ct)).ToHttpResult())
+        group.MapPost("/{token}/accept", async (string token, IInvitationService service, CancellationToken ct) =>
+                (await service.AcceptAsync(token, ct)).ToHttpResult())
             .RequireAuthorization();
     }
 }

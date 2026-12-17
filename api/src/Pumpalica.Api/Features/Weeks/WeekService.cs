@@ -1,55 +1,45 @@
-using Pumpalica.Api.Common.Abstractions;
 using Pumpalica.Api.Common;
+using Pumpalica.Api.Common.Abstractions;
+using Pumpalica.Api.Common.Identity;
 using Pumpalica.Api.Domain.Common;
 using Pumpalica.Api.Domain.Entities;
 using Pumpalica.Api.Domain.Enums;
 using Pumpalica.Api.Domain.Rules;
+using Pumpalica.Api.Features.Weeks.GetForGroup;
+using Pumpalica.Api.Features.Weeks.GetResults;
+using Pumpalica.Api.Features.Weeks.Save;
+using Pumpalica.Api.Features.Weeks.Shared;
+using Pumpalica.Api.Features.Weeks.GetToday;
 
 namespace Pumpalica.Api.Features.Weeks;
-
-public interface IWeekService
-{
-    Task<Result<WeekDetailsResponse>> CreateAsync(int userId, int groupId, SaveWeekRequest request, CancellationToken cancellationToken);
-    Task<Result<WeekDetailsResponse>> UpdateAsync(int userId, int weekId, SaveWeekRequest request, CancellationToken cancellationToken);
-    Task<Result<WeekDetailsResponse>> PublishAsync(int userId, int weekId, CancellationToken cancellationToken);
-    Task<Result> DeleteAsync(int userId, int weekId, CancellationToken cancellationToken);
-    Task<Result<IReadOnlyList<WeekSummaryResponse>>> GetForGroupAsync(int userId, int groupId, CancellationToken cancellationToken);
-    Task<Result<WeekDetailsResponse>> GetAsync(int userId, int weekId, CancellationToken cancellationToken);
-    Task<Result<TodayResponse>> GetTodayAsync(int userId, int groupId, CancellationToken cancellationToken);
-    Task<Result<WeekResultsResponse>> GetResultsAsync(int userId, int weekId, CancellationToken cancellationToken);
-}
 
 internal sealed class WeekService(
     IWeekRepository repository,
     IMembershipRepository memberships,
     IUnitOfWork unitOfWork,
     INotificationPublisher notifications,
+    ICurrentUser currentUser,
     TimeProvider timeProvider) : IWeekService
 {
     private DateTime UtcNow => timeProvider.GetUtcNow().UtcDateTime;
 
-    public async Task<Result<WeekDetailsResponse>> CreateAsync(int userId, int groupId, SaveWeekRequest request, CancellationToken cancellationToken)
+    public async Task<Result<WeekDetailsResponse>> CreateAsync(int groupId, SaveWeekRequest request, CancellationToken cancellationToken)
     {
-        var groupResult = await repository.GetGroupAsync(groupId, cancellationToken);
-        if (groupResult.IsFailure)
+        var userId = currentUser.Id;
+        var group = await repository.GetGroupReadOnlyAsync(groupId, cancellationToken);
+        if (group is null)
         {
-            return groupResult.Error;
+            return CommonErrors.GroupNotFound;
         }
 
-        if (await memberships.GetActiveAsync(groupId, userId, cancellationToken) is null)
+        if (await memberships.GetActiveReadOnlyAsync(groupId, userId, cancellationToken) is null)
         {
             return CommonErrors.NotGroupMember;
         }
 
-        var week = new Week
-        {
-            GroupId = groupId,
-            CreatedById = userId,
-            Status = WeekStatus.Draft,
-            CreatedAt = UtcNow
-        };
-        week.Schedule(request.StartDate, groupResult.Value.TimeZone, BuildChallenges(request));
-        if (!StartsTodayOrLater(week, groupResult.Value.TimeZone))
+        var week = Week.Create(groupId, userId, UtcNow);
+        week.Schedule(request.StartDate, group.TimeZone, BuildChallenges(request));
+        if (!StartsTodayOrLater(week, group.TimeZone))
         {
             return WeekErrors.StartMustBeInFuture;
         }
@@ -57,11 +47,12 @@ internal sealed class WeekService(
         repository.Add(week);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return await GetAsync(userId, week.Id, cancellationToken);
+        return await GetAsync(week.Id, cancellationToken);
     }
 
-    public async Task<Result<WeekDetailsResponse>> UpdateAsync(int userId, int weekId, SaveWeekRequest request, CancellationToken cancellationToken)
+    public async Task<Result<WeekDetailsResponse>> UpdateAsync(int weekId, SaveWeekRequest request, CancellationToken cancellationToken)
     {
+        var userId = currentUser.Id;
         var weekResult = await GetEditableWeekAsync(userId, weekId, cancellationToken);
         if (weekResult.IsFailure)
         {
@@ -87,11 +78,12 @@ internal sealed class WeekService(
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return await GetAsync(userId, week.Id, cancellationToken);
+        return await GetAsync(week.Id, cancellationToken);
     }
 
-    public async Task<Result<WeekDetailsResponse>> PublishAsync(int userId, int weekId, CancellationToken cancellationToken)
+    public async Task<Result<WeekDetailsResponse>> PublishAsync(int weekId, CancellationToken cancellationToken)
     {
+        var userId = currentUser.Id;
         var weekResult = await GetEditableWeekAsync(userId, weekId, cancellationToken);
         if (weekResult.IsFailure)
         {
@@ -138,11 +130,12 @@ internal sealed class WeekService(
                 cancellationToken);
         }
 
-        return await GetAsync(userId, week.Id, cancellationToken);
+        return await GetAsync(week.Id, cancellationToken);
     }
 
-    public async Task<Result> DeleteAsync(int userId, int weekId, CancellationToken cancellationToken)
+    public async Task<Result> DeleteAsync(int weekId, CancellationToken cancellationToken)
     {
+        var userId = currentUser.Id;
         var weekResult = await GetEditableWeekAsync(userId, weekId, cancellationToken);
         if (weekResult.IsFailure)
         {
@@ -154,25 +147,28 @@ internal sealed class WeekService(
         return Result.Success();
     }
 
-    public async Task<Result<IReadOnlyList<WeekSummaryResponse>>> GetForGroupAsync(int userId, int groupId, CancellationToken cancellationToken)
+    public async Task<Result<IReadOnlyList<WeekSummaryResponse>>> GetForGroupAsync(int groupId, CancellationToken cancellationToken)
     {
-        if (await memberships.GetActiveAsync(groupId, userId, cancellationToken) is null)
+        var userId = currentUser.Id;
+        if (await memberships.GetActiveReadOnlyAsync(groupId, userId, cancellationToken) is null)
         {
             return CommonErrors.NotGroupMember;
         }
 
-        var weeks = await repository.GetForGroupAsync(groupId, cancellationToken);
+        var weeks = await repository.GetForGroupReadOnlyAsync(groupId, cancellationToken);
         IReadOnlyList<WeekSummaryResponse> response = weeks
             .Where(w => IsVisibleTo(w, userId))
             .OrderByDescending(w => w.StartsAt)
-            .Select(w => new WeekSummaryResponse(w.Id, w.StartsAt, w.EndsAt, w.Status, w.CreatedById, w.CreatedBy.Username))
+            .Select(WeekSummaryResponse.From)
             .ToList();
         return Result.Success(response);
     }
 
-    public async Task<Result<WeekDetailsResponse>> GetAsync(int userId, int weekId, CancellationToken cancellationToken)
+    public async Task<Result<WeekDetailsResponse>> GetAsync(int weekId, CancellationToken cancellationToken)
     {
-        var weekResult = await GetVisibleWeekAsync(userId, weekId, cancellationToken);
+        var userId = currentUser.Id;
+        var weekResult = EnsureVisible(await repository.GetWithChallengesReadOnlyAsync(weekId, cancellationToken), userId);
+        weekResult = await EnsureMemberAsync(weekResult, userId, cancellationToken);
         if (weekResult.IsFailure)
         {
             return weekResult.Error;
@@ -180,32 +176,32 @@ internal sealed class WeekService(
 
         var week = weekResult.Value;
         var mySubmissions = await GetSubmissionsByChallengeAsync(week.Challenges, userId, cancellationToken);
-        return ToDetails(week, mySubmissions);
+        return WeekDetailsResponse.From(week, mySubmissions);
     }
 
-    public async Task<Result<TodayResponse>> GetTodayAsync(int userId, int groupId, CancellationToken cancellationToken)
+    public async Task<Result<TodayResponse>> GetTodayAsync(int groupId, CancellationToken cancellationToken)
     {
-        var groupResult = await repository.GetGroupAsync(groupId, cancellationToken);
-        if (groupResult.IsFailure)
+        var userId = currentUser.Id;
+        if (await repository.GetGroupReadOnlyAsync(groupId, cancellationToken) is null)
         {
-            return groupResult.Error;
+            return CommonErrors.GroupNotFound;
         }
 
-        if (await memberships.GetActiveAsync(groupId, userId, cancellationToken) is null)
+        if (await memberships.GetActiveReadOnlyAsync(groupId, userId, cancellationToken) is null)
         {
             return CommonErrors.NotGroupMember;
         }
 
-        var members = await repository.GetActiveMembersAsync(groupId, cancellationToken);
-        var week = await repository.GetCurrentAsync(groupId, UtcNow, cancellationToken);
+        var members = await repository.GetActiveMembersReadOnlyAsync(groupId, cancellationToken);
+        var week = await repository.GetCurrentReadOnlyAsync(groupId, UtcNow, cancellationToken);
         var challenge = week?.ChallengeAt(UtcNow);
         if (week is null || challenge is null)
         {
             var idle = members.Select(m => new MemberTodayResponse(m.UserId, m.User.Username, false)).ToList();
-            return new TodayResponse(null, week?.Id, null, null, idle);
+            return TodayResponse.Idle(week?.Id, idle);
         }
 
-        var submissions = await repository.GetSubmissionsAsync([challenge.Id], cancellationToken);
+        var submissions = await repository.GetSubmissionsReadOnlyAsync([challenge.Id], cancellationToken);
         var doneUserIds = submissions.Where(s => s.Status != SubmissionStatus.AwaitingUpload).Select(s => s.UserId).ToHashSet();
         var mine = submissions.SingleOrDefault(s => s.UserId == userId);
 
@@ -215,12 +211,14 @@ internal sealed class WeekService(
             .ThenBy(m => m.Username)
             .ToList();
 
-        return new TodayResponse(challenge.EndsAt, week.Id, challenge.DayIndex + 1, ToChallenge(challenge, mine), memberStatus);
+        return new TodayResponse(challenge.EndsAt, week.Id, challenge.DayIndex + 1, ChallengeResponse.From(challenge, mine), memberStatus);
     }
 
-    public async Task<Result<WeekResultsResponse>> GetResultsAsync(int userId, int weekId, CancellationToken cancellationToken)
+    public async Task<Result<WeekResultsResponse>> GetResultsAsync(int weekId, CancellationToken cancellationToken)
     {
-        var weekResult = await GetVisibleWeekAsync(userId, weekId, cancellationToken);
+        var userId = currentUser.Id;
+        var weekResult = EnsureVisible(await repository.GetWithChallengesReadOnlyAsync(weekId, cancellationToken), userId);
+        weekResult = await EnsureMemberAsync(weekResult, userId, cancellationToken);
         if (weekResult.IsFailure)
         {
             return weekResult.Error;
@@ -228,18 +226,18 @@ internal sealed class WeekService(
 
         var week = weekResult.Value;
         var points = await repository.SumPointsByUserAsync(week.Id, cancellationToken);
-        var submissions = await repository.GetSubmissionsAsync(week.Challenges.Select(c => c.Id).ToList(), cancellationToken);
+        var submissions = await repository.GetSubmissionsReadOnlyAsync(week.Challenges.Select(c => c.Id).ToList(), cancellationToken);
         var passedDays = submissions
             .Where(s => s.FinalVerdict == Verdict.Pass)
             .GroupBy(s => s.UserId)
             .ToDictionary(g => g.Key, g => g.Count());
-        var members = await repository.GetActiveMembersAsync(week.GroupId, cancellationToken);
+        var members = await repository.GetActiveMembersReadOnlyAsync(week.GroupId, cancellationToken);
         var usernames = members.ToDictionary(m => m.UserId, m => m.User.Username);
 
         // Members who left still appear if they scored points this week.
         foreach (var userWithPoints in points.Keys.Where(id => !usernames.ContainsKey(id)))
         {
-            usernames[userWithPoints] = await repository.GetUsernameAsync(userWithPoints, cancellationToken);
+            usernames[userWithPoints] = await repository.GetUsernameAsync(userWithPoints, cancellationToken) ?? "?";
         }
 
         var ranked = WeekStandings.Rank(usernames.Keys.Select(id =>
@@ -252,26 +250,28 @@ internal sealed class WeekService(
         return new WeekResultsResponse(week.Id, week.Status, standings);
     }
 
-    private async Task<Result<Week>> GetVisibleWeekAsync(int userId, int weekId, CancellationToken cancellationToken)
+    /// <summary>The week, if it exists and the user may see it (drafts only by their author).</summary>
+    private static Result<Week> EnsureVisible(Week? week, int userId) =>
+        week is not null && IsVisibleTo(week, userId) ? week : WeekErrors.NotFound;
+
+    /// <summary>The week, if the user is an active member of its group.</summary>
+    private async Task<Result<Week>> EnsureMemberAsync(Result<Week> weekResult, int userId, CancellationToken cancellationToken)
     {
-        var weekResult = await repository.GetWithChallengesAsync(weekId, cancellationToken);
         if (weekResult.IsFailure)
         {
-            return weekResult.Error;
+            return weekResult;
         }
 
-        var week = weekResult.Value;
-        if (await memberships.GetActiveAsync(week.GroupId, userId, cancellationToken) is null)
-        {
-            return CommonErrors.NotGroupMember;
-        }
-
-        return IsVisibleTo(week, userId) ? week : WeekErrors.NotFound;
+        return await memberships.GetActiveReadOnlyAsync(weekResult.Value.GroupId, userId, cancellationToken) is null
+            ? CommonErrors.NotGroupMember
+            : weekResult;
     }
 
+    /// <summary>A tracked week that the user wrote and that has not started yet.</summary>
     private async Task<Result<Week>> GetEditableWeekAsync(int userId, int weekId, CancellationToken cancellationToken)
     {
-        var weekResult = await GetVisibleWeekAsync(userId, weekId, cancellationToken);
+        var weekResult = EnsureVisible(await repository.GetWithChallengesAsync(weekId, cancellationToken), userId);
+        weekResult = await EnsureMemberAsync(weekResult, userId, cancellationToken);
         if (weekResult.IsFailure)
         {
             return weekResult.Error;
@@ -289,7 +289,7 @@ internal sealed class WeekService(
     /// <summary>A group has at most one scheduled week, and it must start after the active one ends.</summary>
     private async Task<Result> CheckCanScheduleAsync(Week week, CancellationToken cancellationToken)
     {
-        var weeks = await repository.GetForGroupAsync(week.GroupId, cancellationToken);
+        var weeks = await repository.GetForGroupReadOnlyAsync(week.GroupId, cancellationToken);
         if (weeks.Any(w => w.Id != week.Id && w.Status == WeekStatus.Scheduled))
         {
             return WeekErrors.AlreadyScheduled;
@@ -306,7 +306,7 @@ internal sealed class WeekService(
     private async Task<Dictionary<int, Submission>> GetSubmissionsByChallengeAsync(
         IEnumerable<Challenge> challenges, int userId, CancellationToken cancellationToken)
     {
-        var submissions = await repository.GetSubmissionsAsync(challenges.Select(c => c.Id).ToList(), cancellationToken);
+        var submissions = await repository.GetSubmissionsReadOnlyAsync(challenges.Select(c => c.Id).ToList(), cancellationToken);
         return submissions.Where(s => s.UserId == userId).ToDictionary(s => s.ChallengeId);
     }
 
@@ -321,37 +321,11 @@ internal sealed class WeekService(
         request.Days.Select(day =>
         {
             var exercise = ExerciseCatalog.Get(day.ExerciseType);
-            return new Challenge
-            {
-                DayIndex = day.DayIndex,
-                ExerciseType = day.ExerciseType,
-                Title = string.IsNullOrWhiteSpace(day.Title) ? exercise.Name : day.Title.Trim(),
-                Target = day.Target,
-                Unit = day.ExerciseType == ExerciseType.Custom ? day.Unit ?? exercise.Unit : exercise.Unit
-            };
+            return Challenge.Create(
+                day.DayIndex,
+                day.ExerciseType,
+                string.IsNullOrWhiteSpace(day.Title) ? exercise.Name : day.Title.Trim(),
+                day.Target,
+                day.ExerciseType == ExerciseType.Custom ? day.Unit ?? exercise.Unit : exercise.Unit);
         });
-
-    private static WeekDetailsResponse ToDetails(Week week, IReadOnlyDictionary<int, Submission> mySubmissions) => new(
-        week.Id,
-        week.GroupId,
-        week.StartsAt,
-        week.EndsAt,
-        week.Status,
-        week.CreatedById,
-        week.CreatedBy.Username,
-        week.Challenges
-            .OrderBy(c => c.DayIndex)
-            .Select(c => ToChallenge(c, mySubmissions.GetValueOrDefault(c.Id)))
-            .ToList());
-
-    private static ChallengeResponse ToChallenge(Challenge challenge, Submission? mine) => new(
-        challenge.Id,
-        challenge.DayIndex,
-        challenge.StartsAt,
-        challenge.EndsAt,
-        challenge.ExerciseType,
-        challenge.Title,
-        challenge.Target,
-        challenge.Unit,
-        mine is null ? null : new MySubmissionResponse(mine.Id, mine.Status, mine.AiResult, mine.AiVerdict, mine.FinalVerdict));
 }

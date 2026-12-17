@@ -8,15 +8,6 @@ using Pumpalica.Api.Domain.Rules;
 
 namespace Pumpalica.Api.Features.Lifecycle;
 
-/// <summary>
-/// Moves weeks and submissions forward in time: starts scheduled weeks, closes voting,
-/// awards points and finishes weeks. Safe to run repeatedly.
-/// </summary>
-public interface IWeekLifecycleService
-{
-    Task RunAsync(CancellationToken cancellationToken);
-}
-
 internal sealed class WeekLifecycleService(
     ILifecycleRepository repository,
     IUnitOfWork unitOfWork,
@@ -122,7 +113,7 @@ internal sealed class WeekLifecycleService(
         var active = await repository.GetWeeksAsync([WeekStatus.Active], cancellationToken);
         foreach (var week in active.Where(IsReadyToFinish))
         {
-            var submissions = await repository.GetSubmissionsOfWeekAsync(week.Id, cancellationToken);
+            var submissions = await repository.GetSubmissionsOfWeekReadOnlyAsync(week.Id, cancellationToken);
             if (submissions.Any(s => s.Status == SubmissionStatus.Submitted))
             {
                 continue; // voting on the last day is still being closed
@@ -149,16 +140,8 @@ internal sealed class WeekLifecycleService(
     {
         var perfect = passedDays
             .Where(p => PointsCalculator.IsPerfectWeek(p.Value))
-            .Select(p => new Point
-            {
-                UserId = p.Key,
-                GroupId = week.GroupId,
-                WeekId = week.Id,
-                EarnedAt = week.EndsAt,
-                Amount = _rules.Scoring.PerfectWeekBonusPoints,
-                Reason = PointReason.PerfectWeek,
-                CreatedAt = UtcNow
-            });
+            .Select(p => Point.Create(
+                p.Key, week.GroupId, week.Id, null, week.EndsAt, _rules.Scoring.PerfectWeekBonusPoints, PointReason.PerfectWeek, UtcNow));
         repository.AddPoints(perfect);
     }
 
@@ -168,23 +151,14 @@ internal sealed class WeekLifecycleService(
         var votePoints = votes
             .Select(v => (UserId: v.Key, Amount: PointsCalculator.ForVotes(v.Value, _rules.Scoring)))
             .Where(v => v.Amount > 0)
-            .Select(v => new Point
-            {
-                UserId = v.UserId,
-                GroupId = week.GroupId,
-                WeekId = week.Id,
-                EarnedAt = week.EndsAt,
-                Amount = v.Amount,
-                Reason = PointReason.Vote,
-                CreatedAt = UtcNow
-            });
+            .Select(v => Point.Create(v.UserId, week.GroupId, week.Id, null, week.EndsAt, v.Amount, PointReason.Vote, UtcNow));
         repository.AddPoints(votePoints);
     }
 
     private async Task NotifyWeekFinishedAsync(Week week, IReadOnlyDictionary<int, int> passedDays, CancellationToken cancellationToken)
     {
         var points = await repository.SumPointsByUserAsync(week.Id, cancellationToken);
-        var members = await repository.GetActiveMembersAsync(week.GroupId, cancellationToken);
+        var members = await repository.GetActiveMembersReadOnlyAsync(week.GroupId, cancellationToken);
         var usernames = members.ToDictionary(m => m.UserId, m => m.User.Username);
 
         var winners = WeekStandings
@@ -202,15 +176,13 @@ internal sealed class WeekLifecycleService(
     private bool IsReadyToFinish(Week week) =>
         UtcNow >= SubmissionRules.WeekFinishesAt(week, _rules);
 
-    private Point NewPoint(Submission submission, int amount, PointReason reason) => new()
-    {
-        UserId = submission.UserId,
-        GroupId = submission.Challenge.Week.GroupId,
-        WeekId = submission.Challenge.WeekId,
-        SubmissionId = submission.Id,
-        EarnedAt = submission.Challenge.StartsAt,
-        Amount = amount,
-        Reason = reason,
-        CreatedAt = UtcNow
-    };
+    private Point NewPoint(Submission submission, int amount, PointReason reason) => Point.Create(
+        submission.UserId,
+        submission.Challenge.Week.GroupId,
+        submission.Challenge.WeekId,
+        submission.Id,
+        submission.Challenge.StartsAt,
+        amount,
+        reason,
+        UtcNow);
 }

@@ -1,0 +1,14 @@
+<label
+  class="flex items-center justify-between rounded-[14px] border border-line bg-card px-4 py-3 text-sm"
+>
+  <span class="text-muted">Početak</span>
+  <select
+    class="max-w-[60%] appearance-none bg-transparent text-right font-semibold text-ink"
+    name="startDate"
+    [(ngModel)]="value"
+  >
+    @for (o of options(); track o.value) {
+      <option [value]="o.value">{{ o.label }}</option>
+    }
+  </select>
+</label>

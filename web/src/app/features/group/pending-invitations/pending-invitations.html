@@ -1,0 +1,11 @@
+@if (invitations().length > 0) {
+  <h3 class="text-sm font-semibold text-muted">Poslane pozivnice</h3>
+  <ul class="mt-1 text-sm">
+    @for (i of invitations(); track i.id) {
+      <li class="flex justify-between border-b border-line py-2.5">
+        <span class="truncate">{{ i.email }}</span>
+        <span class="shrink-0 text-muted">vrijedi do {{ expiry(i) }}</span>
+      </li>
+    }
+  </ul>
+}

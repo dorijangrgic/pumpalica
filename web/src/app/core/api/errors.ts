@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ProblemDetails } from './models';
+import { ProblemDetails } from '@core/api/models';
 
 /** The API's error code (ProblemDetails `code`), e.g. "week.start_in_past", or null. */
 export function errorCode(error: unknown): string | null {

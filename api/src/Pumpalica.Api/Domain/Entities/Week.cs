@@ -5,6 +5,19 @@ namespace Pumpalica.Api.Domain.Entities;
 
 public class Week
 {
+    private Week()
+    {
+    }
+
+    /// <summary>A new draft; <see cref="Schedule"/> sets its days.</summary>
+    public static Week Create(int groupId, int createdById, DateTime createdAt) => new()
+    {
+        GroupId = groupId,
+        CreatedById = createdById,
+        Status = WeekStatus.Draft,
+        CreatedAt = createdAt
+    };
+
     public const int Days = 7;
 
     public int Id { get; set; }
