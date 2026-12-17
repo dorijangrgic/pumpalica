@@ -15,7 +15,7 @@ dotnet run --project src/Pumpalica.Api     # kod pokretanja sam primijeni EF mig
 
 API sluša na `http://localhost:5110`. Dokumentacija endpointa (Scalar) je na `/scalar`, OpenAPI na `/openapi/v1.json`.
 
-Mailovi idu preko Azure Communication Services (`Infrastructure/Email`) kad je postavljen `Email:ConnectionString`; bez njega se samo ispisuju u log, s linkovima za potvrdu e-maila, reset lozinke i pozivnice. Push obavijesti i video storage su za sada stubovi: push poruke ispisuju se u log, a upload linkovi su lažni i svaki video se smatra uploadanim.
+Mailovi idu preko Azure Communication Services (`Infrastructure/Email`) kad je postavljen `Email:ConnectionString`; bez njega se samo ispisuju u log, s linkovima za potvrdu e-maila, reset lozinke i pozivnice. Videi idu na Azure Blob (`Infrastructure/Storage`) kad je postavljen `Storage:ConnectionString`: blob se zove po GUID-u, preglednik uploada i gleda preko SAS linkova (upload 30 min, gledanje 60 min), a API kod pokretanja stvori container i Blob CORS pravilo za `Cors:AllowedOrigins`. Bez connection stringa upload linkovi su lažni i svaki video se smatra uploadanim. Push obavijesti su za sada stub i ispisuju se u log.
 
 Nova migracija:
 
@@ -108,5 +108,4 @@ Sva pravila su u sekciji `GameRules` u `appsettings.json` (bodovi, bonusi, rok z
 ## Što slijedi
 
 1. Web Push obavijesti (VAPID) i jutarnji/večernji podsjetnici.
-2. Upload i dohvat videa preko Azure Bloba i SAS URI-ja.
-3. AI provjera videa na serveru (Azure Function, Blob trigger).
+2. AI provjera videa na serveru (Azure Function, Blob trigger).

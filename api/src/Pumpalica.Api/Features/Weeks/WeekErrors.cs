@@ -17,7 +17,7 @@ public static class WeekErrors
         Error.Conflict("week.not_draft", "Objaviti se može samo nacrt.");
 
     public static readonly Error StartMustBeInFuture =
-        Error.Validation("week.start_in_past", "Tjedan može početi najranije sutra.");
+        Error.Validation("week.start_in_past", "Tjedan može početi najranije danas.");
 
     public static readonly Error AlreadyScheduled =
         Error.Conflict("week.already_scheduled", "Grupa već ima zakazan tjedan.");
