@@ -1,12 +1,12 @@
-using System.Net;
-using System.Text.Json;
 using Lib.Net.Http.WebPush;
 using Lib.Net.Http.WebPush.Authentication;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Pumpalica.Api.Common.Abstractions;
+using Pumpalica.Api.Application.Notifications;
 using Pumpalica.Api.Infrastructure.Persistence;
 using Subscription = Pumpalica.Api.Domain.Entities.PushSubscription;
+using System.Net;
+using System.Text.Json;
 using WebPushMessage = Lib.Net.Http.WebPush.PushMessage;
 using WebPushSubscription = Lib.Net.Http.WebPush.PushSubscription;
 
@@ -30,7 +30,7 @@ internal sealed class WebPushSender(
 
     public bool IsConfigured => true;
 
-    public async Task<PushDeliveryReport> SendNowAsync(IReadOnlyCollection<int> userIds, Common.Abstractions.PushMessage message, CancellationToken cancellationToken = default)
+    public async Task<PushDeliveryReport> SendNowAsync(IReadOnlyCollection<int> userIds, Application.Notifications.PushMessage message, CancellationToken cancellationToken = default)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<PumpalicaDbContext>();
@@ -96,7 +96,7 @@ internal sealed class WebPushSender(
     }
 
     /// <summary>Payload in the shape the Angular service worker shows as a notification and opens on click.</summary>
-    private WebPushMessage ToPushMessage(Common.Abstractions.PushMessage message)
+    private WebPushMessage ToPushMessage(Application.Notifications.PushMessage message)
     {
         var payload = new
         {

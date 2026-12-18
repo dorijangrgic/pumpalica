@@ -1,6 +1,6 @@
-using Pumpalica.Api.Common;
-using Pumpalica.Api.Common.Abstractions;
-using Pumpalica.Api.Common.Identity;
+using Pumpalica.Api.Application.Identity;
+using Pumpalica.Api.Application.Notifications;
+using Pumpalica.Api.Application.Persistence;
 using Pumpalica.Api.Domain.Common;
 using Pumpalica.Api.Domain.Entities;
 using Pumpalica.Api.Features.Push.SendTest;
@@ -50,7 +50,7 @@ internal sealed class PushSubscriptionService(
             return PushErrors.NotConfigured;
         }
 
-        var report = await pushSender.SendNowAsync([currentUser.Id], Notifications.Test(), cancellationToken);
+        var report = await pushSender.SendNowAsync([currentUser.Id], NotificationTexts.Test(), cancellationToken);
         return TestPushResponse.From(report);
     }
 }

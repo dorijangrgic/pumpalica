@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using Pumpalica.Api.Common.Abstractions;
+using Pumpalica.Api.Application.Persistence;
 using Pumpalica.Api.Domain.Entities;
+using Pumpalica.Api.Http;
 
 namespace Pumpalica.Api.Infrastructure.Persistence;
 

@@ -1,6 +1,6 @@
-using Pumpalica.Api.Common;
-using Pumpalica.Api.Common.Abstractions;
-using Pumpalica.Api.Common.Identity;
+using Pumpalica.Api.Application.Identity;
+using Pumpalica.Api.Application.Persistence;
+using Pumpalica.Api.Application.Validation;
 using Pumpalica.Api.Domain.Common;
 using Pumpalica.Api.Features.Auth;
 using Pumpalica.Api.Features.Users.Lookup;
@@ -14,7 +14,7 @@ internal sealed class UserService(IUserRepository repository, IUnitOfWork unitOf
     public async Task<Result<UserProfileResponse>> GetProfileAsync(CancellationToken cancellationToken)
     {
         var user = await repository.GetByIdReadOnlyAsync(currentUser.Id, cancellationToken);
-        return user is null ? CommonErrors.UserNotFound : UserProfileResponse.From(user);
+        return user is null ? UserErrors.UserNotFound : UserProfileResponse.From(user);
     }
 
     public async Task<Result<UserProfileResponse>> UpdateProfileAsync(UpdateProfileRequest request, CancellationToken cancellationToken)
@@ -22,7 +22,7 @@ internal sealed class UserService(IUserRepository repository, IUnitOfWork unitOf
         var user = await repository.GetByIdAsync(currentUser.Id, cancellationToken);
         if (user is null)
         {
-            return CommonErrors.UserNotFound;
+            return UserErrors.UserNotFound;
         }
 
         if (request.Username is not null)
@@ -46,6 +46,6 @@ internal sealed class UserService(IUserRepository repository, IUnitOfWork unitOf
     public async Task<Result<UserLookupResponse>> LookupAsync(string username, CancellationToken cancellationToken)
     {
         var user = await repository.GetByUsernameReadOnlyAsync(Text.NormalizeUsername(username), cancellationToken);
-        return user is null ? CommonErrors.UserNotFound : UserLookupResponse.From(user);
+        return user is null ? UserErrors.UserNotFound : UserLookupResponse.From(user);
     }
 }

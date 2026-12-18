@@ -1,10 +1,11 @@
-using System.Security.Claims;
-using System.Text;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
-using Pumpalica.Api.Common.Abstractions;
+using Pumpalica.Api.Application.Identity;
+using Pumpalica.Api.Application.Security;
 using Pumpalica.Api.Domain.Entities;
+using System.Security.Claims;
+using System.Text;
 
 namespace Pumpalica.Api.Infrastructure.Security;
 

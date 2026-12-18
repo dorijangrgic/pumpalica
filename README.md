@@ -127,7 +127,7 @@ flowchart LR
 
 ### Backend: struktura
 
-Backend je jedan projekt (`Pumpalica.Api`) složen po vertical slice-ovima. Svaki feature (`Auth`, `Users`, `Groups`, `Invitations`, `Weeks`, `Submissions`, `Leaderboards`, `Push`, `Lifecycle`) ima u svojoj mapi sve što mu treba: u korijenu endpointe, servis, repozitorij i greške, a svaka akcija (npr. `Groups/Create`) ima svoju podmapu sa zahtjevom, validatorom i odgovorom, jedan tip po datoteci. Servisi i repozitoriji se registriraju eksplicitno u `FeatureSetup`. Domena (entiteti, enumi, `Result`/`Error`, pravila igre) je u zasebnoj mapi `Domain` i ne ovisi ni o čemu. Tok zahtjeva je uvijek isti: endpoint → servis → repozitorij → `DbContext`.
+Backend je jedan projekt (`Pumpalica.Api`) složen po vertical slice-ovima. Svaki feature (`Auth`, `Users`, `Groups`, `Invitations`, `Weeks`, `Submissions`, `Leaderboards`, `Push`, `Lifecycle`) ima u svojoj mapi sve što mu treba: u korijenu endpointe, servis, repozitorij i greške, a svaka akcija (npr. `Groups/Create`) ima svoju podmapu sa zahtjevom, validatorom i odgovorom, jedan tip po datoteci. Servisi i repozitoriji se registriraju eksplicitno u `FeatureSetup`. Domena (entiteti, enumi, `Result`/`Error`, pravila igre) je u zasebnoj mapi `Domain` i ne ovisi ni o čemu. `Application` drži ono što featurei dijele: sučelja prema vanjskom svijetu (e-mail, storage, push, tokeni) i zajednička pravila, a `Infrastructure` njihove implementacije u mapama istog imena. Web sloj (exception handler, mapiranje `Result` → HTTP, filteri, CORS) je u `Http`. Tok zahtjeva je uvijek isti: endpoint → servis → repozitorij → `DbContext`.
 
 ```mermaid
 flowchart TB
@@ -138,9 +138,12 @@ flowchart TB
             SVC["Servis<br/>(vraća Result)"]
             REPO["Repozitorij"]
         end
-        subgraph C["Common"]
+        subgraph H["Http"]
             EH["Globalni exception handler<br/>→ ProblemDetails"]
             RES["Result → HTTP status"]
+        end
+        subgraph A["Application"]
+            PORT["Sučelja: e-mail, storage,<br/>push, tokeni, ICurrentUser"]
         end
         subgraph I["Infrastructure"]
             DB["EF Core DbContext<br/>+ migracije"]
@@ -155,7 +158,8 @@ flowchart TB
     EP --> SVC
     EP --> RES
     SVC --> REPO
-    SVC --> EXT
+    SVC --> PORT
+    EXT -. implementira .-> PORT
     REPO --> DB
     SVC --> ENT
     DB --> ENT

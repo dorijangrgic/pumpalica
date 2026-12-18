@@ -1,5 +1,5 @@
-using Pumpalica.Api.Common;
 using Pumpalica.Api.Features.Users.UpdateProfile;
+using Pumpalica.Api.Http;
 
 namespace Pumpalica.Api.Features.Users;
 

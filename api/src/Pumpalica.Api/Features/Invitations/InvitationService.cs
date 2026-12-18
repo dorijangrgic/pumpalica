@@ -1,7 +1,12 @@
 using Microsoft.Extensions.Options;
-using Pumpalica.Api.Common;
-using Pumpalica.Api.Common.Abstractions;
-using Pumpalica.Api.Common.Identity;
+using Pumpalica.Api.Application;
+using Pumpalica.Api.Application.Email;
+using Pumpalica.Api.Application.Identity;
+using Pumpalica.Api.Application.Memberships;
+using Pumpalica.Api.Application.Notifications;
+using Pumpalica.Api.Application.Persistence;
+using Pumpalica.Api.Application.Security;
+using Pumpalica.Api.Application.Validation;
 using Pumpalica.Api.Domain.Common;
 using Pumpalica.Api.Domain.Entities;
 using Pumpalica.Api.Domain.Enums;
@@ -34,14 +39,14 @@ internal sealed class InvitationService(
         var group = await repository.GetGroupWithMembersAsync(groupId, cancellationToken);
         if (group is null)
         {
-            return CommonErrors.GroupNotFound;
+            return MembershipErrors.GroupNotFound;
         }
 
         var activeMembers = group.Members.Where(m => m.IsActive).ToList();
         var inviter = activeMembers.SingleOrDefault(m => m.UserId == currentUser.Id);
         if (inviter is null)
         {
-            return CommonErrors.NotGroupMember;
+            return MembershipErrors.NotGroupMember;
         }
 
         var email = Text.NormalizeEmail(request.Email);
@@ -73,12 +78,12 @@ internal sealed class InvitationService(
         var group = await repository.GetGroupWithMembersAsync(groupId, cancellationToken);
         if (group is null)
         {
-            return CommonErrors.GroupNotFound;
+            return MembershipErrors.GroupNotFound;
         }
 
         if (!group.Members.Any(m => m.UserId == currentUser.Id && m.IsActive))
         {
-            return CommonErrors.NotGroupMember;
+            return MembershipErrors.NotGroupMember;
         }
 
         var pending = await repository.GetPendingForGroupReadOnlyAsync(groupId, UtcNow, cancellationToken);
@@ -109,7 +114,7 @@ internal sealed class InvitationService(
         var user = await repository.GetUserByIdAsync(currentUser.Id, cancellationToken);
         if (user is null)
         {
-            return CommonErrors.UserNotFound;
+            return UserErrors.UserNotFound;
         }
 
         var invitation = invitationResult.Value;
@@ -121,7 +126,7 @@ internal sealed class InvitationService(
         var group = await repository.GetGroupWithMembersAsync(invitation.GroupId, cancellationToken);
         if (group is null)
         {
-            return CommonErrors.GroupNotFound;
+            return MembershipErrors.GroupNotFound;
         }
 
         var joinResult = Join(group, user.Id);
@@ -135,7 +140,7 @@ internal sealed class InvitationService(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var otherMembers = group.Members.Where(m => m.IsActive && m.UserId != user.Id).Select(m => m.UserId).ToList();
-        await notifications.PublishAsync(otherMembers, Notifications.MemberJoined(group.Id, user.Username), cancellationToken);
+        await notifications.PublishAsync(otherMembers, NotificationTexts.MemberJoined(group.Id, user.Username), cancellationToken);
 
         return AcceptInvitationResponse.From(group);
     }

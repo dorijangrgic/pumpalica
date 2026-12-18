@@ -1,7 +1,7 @@
+using Microsoft.AspNetCore.WebUtilities;
+using Pumpalica.Api.Application.Security;
 using System.Security.Cryptography;
 using System.Text;
-using Microsoft.AspNetCore.WebUtilities;
-using Pumpalica.Api.Common.Abstractions;
 
 namespace Pumpalica.Api.Infrastructure.Security;
 

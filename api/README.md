@@ -31,7 +31,7 @@ api/
 ├── Pumpalica.slnx
 ├── docker-compose.yml
 └── src/Pumpalica.Api/
-    ├── Program.cs, ApiSetup.cs
+    ├── Program.cs
     ├── Domain/            # entiteti (privatni konstruktor + static Create), enumi, Result/Error, pravila igre
     ├── Features/          # jedan slice po mapi: Auth, Users, Groups, Invitations, Weeks,
     │   ├── FeatureSetup.cs  #   Submissions, Leaderboards, Push, Lifecycle (eksplicitna DI registracija)
@@ -40,8 +40,10 @@ api/
     │       ├── I<Slice>Repository.cs, <Slice>Repository.cs, <Slice>Errors.cs
     │       ├── <Akcija>/  # npr. Create/: CreateGroupRequest, CreateGroupRequestValidator, ...
     │       └── Shared/    # odgovori koje koristi više akcija
-    ├── Common/            # ICurrentUser, ProblemDetails mapiranje, exception handler, validacija, JSON vrijeme, apstrakcije
-    └── Infrastructure/    # InfrastructureSetup.cs, DbContext, EF konfiguracije, migracije, PBKDF2, JWT, e-mail, storage, push
+    ├── Application/       # zajedničko po temi: Identity, Security, Email, Storage, Notifications,
+    │                      #   Persistence, Memberships, Validation (sučelja + zajednička pravila)
+    ├── Http/              # ApiSetup, exception handler, ToProblem, validacijski filter, CORS, JSON vrijeme
+    └── Infrastructure/    # implementacije sučelja iz Application/ (Email, Storage, Push, Security, Persistence) + InfrastructureSetup.cs
 ```
 
 Tok poziva je uvijek endpoint → servis → repozitorij → DbContext. Servisi vraćaju `Result`/`Result<T>` umjesto bacanja iznimki; repozitoriji vraćaju `null`/listu direktno kao `Task` (bez `await`), a servis provjerava postojanje. Pravila su u [`DEVELOPMENT_GUIDELINES.md`](../DEVELOPMENT_GUIDELINES.md). Neuhvaćene iznimke hvata jedan `GlobalExceptionHandler` i vraća 500 ProblemDetails.

@@ -1,7 +1,7 @@
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using Microsoft.Extensions.Options;
-using Pumpalica.Api.Common;
+using Pumpalica.Api.Http;
 
 namespace Pumpalica.Api.Infrastructure.Storage;
 

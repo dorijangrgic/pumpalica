@@ -1,6 +1,6 @@
-using Pumpalica.Api.Common;
 using Pumpalica.Api.Domain.Rules;
 using Pumpalica.Api.Features.Weeks.Save;
+using Pumpalica.Api.Http;
 
 namespace Pumpalica.Api.Features.Weeks;
 

@@ -1,13 +1,17 @@
 using Azure.Communication.Email;
 using Azure.Storage.Blobs;
 using Microsoft.EntityFrameworkCore;
-using Pumpalica.Api.Common.Abstractions;
+using Pumpalica.Api.Application;
+using Pumpalica.Api.Application.Email;
+using Pumpalica.Api.Application.Notifications;
+using Pumpalica.Api.Application.Persistence;
+using Pumpalica.Api.Application.Security;
+using Pumpalica.Api.Application.Storage;
 using Pumpalica.Api.Infrastructure.Email;
 using Pumpalica.Api.Infrastructure.Persistence;
 using Pumpalica.Api.Infrastructure.Push;
 using Pumpalica.Api.Infrastructure.Security;
 using Pumpalica.Api.Infrastructure.Storage;
-using Pumpalica.Api.Infrastructure.Stubs;
 
 namespace Pumpalica.Api.Infrastructure;
 
@@ -78,7 +82,7 @@ public static class InfrastructureSetup
         services.AddOptions<PushOptions>()
             .Bind(section)
             // Without its own contact the web app's address is the subject.
-            .PostConfigure<Microsoft.Extensions.Options.IOptions<Common.AppOptions>>((o, app) =>
+            .PostConfigure<Microsoft.Extensions.Options.IOptions<Application.AppOptions>>((o, app) =>
             {
                 if (string.IsNullOrWhiteSpace(o.Subject))
                 {

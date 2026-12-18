@@ -2,7 +2,7 @@ using Azure;
 using Azure.Storage.Blobs;
 using Azure.Storage.Sas;
 using Microsoft.Extensions.Options;
-using Pumpalica.Api.Common.Abstractions;
+using Pumpalica.Api.Application.Storage;
 
 namespace Pumpalica.Api.Infrastructure.Storage;
 

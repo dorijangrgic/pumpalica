@@ -22,7 +22,15 @@ Pravila razvoja Pumpalice koja smo do sada dogovorili (uključujući issue #22 �
 ### Arhitektura
 
 - .NET 10, minimal API, EF Core (SQL Server / Azure SQL), FluentValidation, ProblemDetails.
-- **Jedan projekt** `Pumpalica.Api`, složen po vertical slice-ovima: `Features/<Slice>/`. Domena ostaje u zasebnoj mapi `Domain/`, zajedničko u `Common/` i `Infrastructure/`.
+- **Jedan projekt** `Pumpalica.Api` s pet mapa na vrhu (clean arch slojevi unutar jednog projekta + vertical slices):
+  - `Domain/`: entiteti, enumi, `Result`/`Error`, pravila igre. Ne ovisi ni o čemu.
+  - `Application/`: ono što featurei dijele, podijeljeno po temi (`Identity`, `Security`, `Email`, `Storage`, `Notifications`, `Persistence`, `Memberships`, `Validation`) + `AppOptions`. Tu su **sučelja** (portovi) prema vanjskom svijetu i zajednička pravila.
+  - `Infrastructure/`: **implementacije** tih sučelja, u mapi istog imena (`Application/Email/IEmailSender` ↔ `Infrastructure/Email/AzureEmailSender`). Stub/fake implementacija stoji uz pravu, ne u zasebnoj mapi.
+  - `Http/`: web sloj: `ApiSetup`, exception handler, `ToProblem`/`ToHttpResult`, validacijski filter, CORS, JSON konverter vremena, `HttpCurrentUser`.
+  - `Features/<Slice>/`: endpointi, servisi, repozitoriji i akcije.
+- Smjer ovisnosti: `Features` → `Application` → `Domain`; `Infrastructure` i `Http` implementiraju `Application`. **Featurei nikad ne referenciraju `Infrastructure`.**
+- Namespace prati mapu (`Pumpalica.Api.Application.Email`). Klasa se ne zove isto kao mapa/namespace u kojem je (zato `NotificationTexts`, a ne `Notifications`).
+- Novi vanjski servis = sučelje u `Application/<Tema>/` + implementacija u `Infrastructure/<Tema>/` + registracija u `InfrastructureSetup`.
 - Tok je uvijek **endpoint → servis → repozitorij → DbContext**. Endpoint ne zove repozitorij; repozitorij ne zna za HTTP.
 - Bez ASP.NET Identityja: vlastiti PBKDF2 hasher iza `IPasswordHasher`. JWT access 1 h, refresh 4 h (hashirani, rotiraju se, ponovna upotreba poništava sve).
 
@@ -76,7 +84,7 @@ Features/Groups/
 
 ### Vanjski servisi
 
-- E-mail (ACS), Blob (SAS upload/čitanje), Web Push: svaki ima stub/fake kad konfiguracija nije postavljena, pa se lokalno može raditi bez Azurea. Greške slanja se logiraju, ne bacaju.
+- E-mail (ACS), Blob (SAS upload/čitanje), Web Push: svaki ima stub/fake (u istoj mapi u `Infrastructure/`) kad konfiguracija nije postavljena, pa se lokalno može raditi bez Azurea. Greške slanja se logiraju, ne bacaju.
 - Videi su u Blobu pod imenom GUID; u bazi je samo GUID, čita se preko SAS URI-ja.
 
 ## Frontend (`web/`)

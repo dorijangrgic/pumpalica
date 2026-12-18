@@ -1,7 +1,8 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Pumpalica.Api.Common.Abstractions;
-using Pumpalica.Api.Common;
+using Pumpalica.Api.Application.Notifications;
+using Pumpalica.Api.Application.Persistence;
+using Pumpalica.Api.Application.Storage;
 using Pumpalica.Api.Domain.Entities;
 using Pumpalica.Api.Domain.Enums;
 using Pumpalica.Api.Domain.Rules;
@@ -103,7 +104,7 @@ internal sealed class WeekLifecycleService(
 
             await notifications.PublishAsync(
                 [submission.UserId],
-                Notifications.SubmissionFinalized(submission.Challenge.Week.GroupId, submission.Id, submission.Challenge.Title, verdict == Verdict.Pass, points.Sum(p => p.Amount)),
+                NotificationTexts.SubmissionFinalized(submission.Challenge.Week.GroupId, submission.Id, submission.Challenge.Title, verdict == Verdict.Pass, points.Sum(p => p.Amount)),
                 cancellationToken);
         }
     }
@@ -167,7 +168,7 @@ internal sealed class WeekLifecycleService(
             .Select(s => usernames[s.UserId])
             .ToList();
 
-        await notifications.PublishAsync(usernames.Keys.ToList(), Notifications.WeekFinished(week.GroupId, week.Id, winners), cancellationToken);
+        await notifications.PublishAsync(usernames.Keys.ToList(), NotificationTexts.WeekFinished(week.GroupId, week.Id, winners), cancellationToken);
     }
 
     private bool IsVotingClosed(Submission submission) =>

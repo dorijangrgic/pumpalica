@@ -1,15 +1,16 @@
-using Pumpalica.Api.Common;
-using Pumpalica.Api.Common.Abstractions;
-using Pumpalica.Api.Common.Identity;
+using Pumpalica.Api.Application.Identity;
+using Pumpalica.Api.Application.Memberships;
+using Pumpalica.Api.Application.Notifications;
+using Pumpalica.Api.Application.Persistence;
 using Pumpalica.Api.Domain.Common;
 using Pumpalica.Api.Domain.Entities;
 using Pumpalica.Api.Domain.Enums;
 using Pumpalica.Api.Domain.Rules;
 using Pumpalica.Api.Features.Weeks.GetForGroup;
 using Pumpalica.Api.Features.Weeks.GetResults;
+using Pumpalica.Api.Features.Weeks.GetToday;
 using Pumpalica.Api.Features.Weeks.Save;
 using Pumpalica.Api.Features.Weeks.Shared;
-using Pumpalica.Api.Features.Weeks.GetToday;
 
 namespace Pumpalica.Api.Features.Weeks;
 
@@ -29,12 +30,12 @@ internal sealed class WeekService(
         var group = await repository.GetGroupReadOnlyAsync(groupId, cancellationToken);
         if (group is null)
         {
-            return CommonErrors.GroupNotFound;
+            return MembershipErrors.GroupNotFound;
         }
 
         if (await memberships.GetActiveReadOnlyAsync(groupId, userId, cancellationToken) is null)
         {
-            return CommonErrors.NotGroupMember;
+            return MembershipErrors.NotGroupMember;
         }
 
         var week = Week.Create(groupId, userId, UtcNow);
@@ -118,7 +119,7 @@ internal sealed class WeekService(
             var today = week.ChallengeAt(UtcNow) ?? week.Challenges.MinBy(c => c.DayIndex)!;
             await notifications.PublishAsync(
                 await memberships.GetActiveMemberIdsAsync(week.GroupId, cancellationToken),
-                Notifications.WeekStarted(week.GroupId, week.Id, today.Title, today.Target, Notifications.UnitLabel(today.Unit)),
+                NotificationTexts.WeekStarted(week.GroupId, week.Id, today.Title, today.Target, NotificationTexts.UnitLabel(today.Unit)),
                 cancellationToken);
         }
         else
@@ -126,7 +127,7 @@ internal sealed class WeekService(
             var recipients = (await memberships.GetActiveMemberIdsAsync(week.GroupId, cancellationToken)).Where(id => id != userId).ToList();
             await notifications.PublishAsync(
                 recipients,
-                Notifications.WeekScheduled(week.GroupId, week.Id, week.CreatedBy.Username, TimeZones.LocalDate(week.StartsAt, week.Group.TimeZone)),
+                NotificationTexts.WeekScheduled(week.GroupId, week.Id, week.CreatedBy.Username, TimeZones.LocalDate(week.StartsAt, week.Group.TimeZone)),
                 cancellationToken);
         }
 
@@ -152,7 +153,7 @@ internal sealed class WeekService(
         var userId = currentUser.Id;
         if (await memberships.GetActiveReadOnlyAsync(groupId, userId, cancellationToken) is null)
         {
-            return CommonErrors.NotGroupMember;
+            return MembershipErrors.NotGroupMember;
         }
 
         var weeks = await repository.GetForGroupReadOnlyAsync(groupId, cancellationToken);
@@ -184,12 +185,12 @@ internal sealed class WeekService(
         var userId = currentUser.Id;
         if (await repository.GetGroupReadOnlyAsync(groupId, cancellationToken) is null)
         {
-            return CommonErrors.GroupNotFound;
+            return MembershipErrors.GroupNotFound;
         }
 
         if (await memberships.GetActiveReadOnlyAsync(groupId, userId, cancellationToken) is null)
         {
-            return CommonErrors.NotGroupMember;
+            return MembershipErrors.NotGroupMember;
         }
 
         var members = await repository.GetActiveMembersReadOnlyAsync(groupId, cancellationToken);
@@ -263,7 +264,7 @@ internal sealed class WeekService(
         }
 
         return await memberships.GetActiveReadOnlyAsync(weekResult.Value.GroupId, userId, cancellationToken) is null
-            ? CommonErrors.NotGroupMember
+            ? MembershipErrors.NotGroupMember
             : weekResult;
     }
 

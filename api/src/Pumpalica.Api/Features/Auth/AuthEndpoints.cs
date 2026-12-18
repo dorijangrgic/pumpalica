@@ -1,4 +1,3 @@
-using Pumpalica.Api.Common;
 using Pumpalica.Api.Features.Auth.ConfirmEmail;
 using Pumpalica.Api.Features.Auth.ForgotPassword;
 using Pumpalica.Api.Features.Auth.Login;
@@ -6,6 +5,7 @@ using Pumpalica.Api.Features.Auth.Logout;
 using Pumpalica.Api.Features.Auth.Refresh;
 using Pumpalica.Api.Features.Auth.Register;
 using Pumpalica.Api.Features.Auth.ResetPassword;
+using Pumpalica.Api.Http;
 
 namespace Pumpalica.Api.Features.Auth;
 
