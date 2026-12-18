@@ -1,5 +1,5 @@
+using Pumpalica.Api.Application.Email;
 using System.Net;
-using Pumpalica.Api.Common.Abstractions;
 
 namespace Pumpalica.Api.Features.Invitations;
 

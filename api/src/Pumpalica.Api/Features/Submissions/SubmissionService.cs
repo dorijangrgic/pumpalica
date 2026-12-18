@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Options;
-using Pumpalica.Api.Common;
-using Pumpalica.Api.Common.Abstractions;
-using Pumpalica.Api.Common.Identity;
+using Pumpalica.Api.Application.Identity;
+using Pumpalica.Api.Application.Memberships;
+using Pumpalica.Api.Application.Notifications;
+using Pumpalica.Api.Application.Persistence;
+using Pumpalica.Api.Application.Storage;
 using Pumpalica.Api.Domain.Common;
 using Pumpalica.Api.Domain.Entities;
 using Pumpalica.Api.Domain.Enums;
@@ -9,8 +11,8 @@ using Pumpalica.Api.Domain.Rules;
 using Pumpalica.Api.Features.Submissions.CastVote;
 using Pumpalica.Api.Features.Submissions.Confirm;
 using Pumpalica.Api.Features.Submissions.CreateUpload;
-using Pumpalica.Api.Features.Submissions.Shared;
 using Pumpalica.Api.Features.Submissions.GetVideoUrl;
+using Pumpalica.Api.Features.Submissions.Shared;
 
 namespace Pumpalica.Api.Features.Submissions;
 
@@ -142,7 +144,7 @@ internal sealed class SubmissionService(
         var userId = currentUser.Id;
         if (await memberships.GetActiveReadOnlyAsync(groupId, userId, cancellationToken) is null)
         {
-            return CommonErrors.NotGroupMember;
+            return MembershipErrors.NotGroupMember;
         }
 
         var submissions = await repository.GetToReviewReadOnlyAsync(groupId, userId, cancellationToken);
@@ -194,7 +196,7 @@ internal sealed class SubmissionService(
         var week = challenge.Week;
         if (await memberships.GetActiveReadOnlyAsync(week.GroupId, userId, cancellationToken) is null)
         {
-            return CommonErrors.NotGroupMember;
+            return MembershipErrors.NotGroupMember;
         }
 
         if (!await repository.IsEmailConfirmedAsync(userId, cancellationToken))
@@ -224,7 +226,7 @@ internal sealed class SubmissionService(
         }
 
         return await memberships.GetActiveReadOnlyAsync(submission.Challenge.Week.GroupId, userId, cancellationToken) is null
-            ? CommonErrors.NotGroupMember
+            ? MembershipErrors.NotGroupMember
             : submission;
     }
 
@@ -235,7 +237,7 @@ internal sealed class SubmissionService(
         var recipients = (await memberships.GetActiveMemberIdsAsync(groupId, cancellationToken))
             .Where(id => id != submission.UserId)
             .ToList();
-        var message = Notifications.Submitted(groupId, submission.User.Username, challenge.Title, challenge.Target, Notifications.UnitLabel(challenge.Unit));
+        var message = NotificationTexts.Submitted(groupId, submission.User.Username, challenge.Title, challenge.Target, NotificationTexts.UnitLabel(challenge.Unit));
         await notifications.PublishAsync(recipients, message, cancellationToken);
     }
 

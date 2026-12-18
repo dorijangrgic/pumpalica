@@ -1,7 +1,7 @@
 using Azure;
 using Azure.Communication.Email;
 using Microsoft.Extensions.Options;
-using Pumpalica.Api.Common.Abstractions;
+using Pumpalica.Api.Application.Email;
 
 namespace Pumpalica.Api.Infrastructure.Email;
 
@@ -13,7 +13,7 @@ internal sealed class AzureEmailSender(
 {
     private readonly string _senderAddress = options.Value.SenderAddress;
 
-    public async Task SendAsync(Common.Abstractions.EmailMessage message, CancellationToken cancellationToken = default)
+    public async Task SendAsync(Application.Email.EmailMessage message, CancellationToken cancellationToken = default)
     {
         var email = new Azure.Communication.Email.EmailMessage(
             _senderAddress,

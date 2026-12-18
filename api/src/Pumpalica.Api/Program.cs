@@ -1,10 +1,10 @@
-using System.Globalization;
 using FluentValidation;
-using Pumpalica.Api;
 using Pumpalica.Api.Features;
+using Pumpalica.Api.Http;
 using Pumpalica.Api.Infrastructure;
 using Pumpalica.Api.Infrastructure.Persistence;
 using Scalar.AspNetCore;
+using System.Globalization;
 
 ValidatorOptions.Global.LanguageManager.Culture = new CultureInfo("hr");
 

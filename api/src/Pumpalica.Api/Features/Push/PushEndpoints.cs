@@ -1,6 +1,6 @@
-using Pumpalica.Api.Common;
 using Pumpalica.Api.Features.Push.Subscribe;
 using Pumpalica.Api.Features.Push.Unsubscribe;
+using Pumpalica.Api.Http;
 
 namespace Pumpalica.Api.Features.Push;
 

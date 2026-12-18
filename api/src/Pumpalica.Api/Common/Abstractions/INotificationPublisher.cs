@@ -1,7 +1,0 @@
-namespace Pumpalica.Api.Common.Abstractions;
-
-/// <summary>Queues push notifications; delivery happens in the background.</summary>
-public interface INotificationPublisher
-{
-    ValueTask PublishAsync(IReadOnlyCollection<int> userIds, PushMessage message, CancellationToken cancellationToken = default);
-}

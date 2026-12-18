@@ -1,0 +1,82 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using Pumpalica.Api.Application;
+using Pumpalica.Api.Application.Identity;
+using Pumpalica.Api.Domain.Rules;
+using Pumpalica.Api.Features.Auth;
+using Pumpalica.Api.Infrastructure.Security;
+using System.Text;
+using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+
+namespace Pumpalica.Api.Http;
+
+public static class ApiSetup
+{
+    public const string CorsPolicy = "pwa";
+
+    public static IServiceCollection AddApi(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton(TimeProvider.System);
+        services.Configure<AppOptions>(configuration.GetSection(AppOptions.SectionName));
+        services.Configure<GameRules>(configuration.GetSection(GameRules.SectionName));
+
+        services.AddHttpContextAccessor();
+        services.AddSingleton<ICurrentUser, HttpCurrentUser>();
+        services.AddOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>()
+            .Configure<ICurrentUser>((json, currentUser) =>
+            {
+                json.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+                json.SerializerOptions.Converters.Add(new UserTimeZoneDateTimeConverter(currentUser));
+            });
+
+        services.AddProblemDetails();
+        services.AddExceptionHandler<GlobalExceptionHandler>();
+        services.AddOpenApi();
+
+        services.AddJwtAuthentication(configuration);
+        services.AddAuthorization();
+        services.AddAuthRateLimiting();
+        services.AddPwaCors(configuration);
+
+        return services;
+    }
+
+    private static void AddJwtAuthentication(this IServiceCollection services, IConfiguration configuration)
+    {
+        var jwt = configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
+
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(options =>
+            {
+                options.MapInboundClaims = false;
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidIssuer = jwt.Issuer,
+                    ValidAudience = jwt.Audience,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SigningKey)),
+                    ClockSkew = TimeSpan.FromSeconds(30),
+                    NameClaimType = "sub"
+                };
+            });
+    }
+
+    private static void AddAuthRateLimiting(this IServiceCollection services)
+    {
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddPolicy(AuthEndpoints.RateLimitPolicy, http =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+        });
+    }
+
+    private static void AddPwaCors(this IServiceCollection services, IConfiguration configuration)
+    {
+        var origins = CorsOrigins.From(configuration);
+        services.AddCors(options => options.AddPolicy(CorsPolicy, policy =>
+            policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod()));
+    }
+}

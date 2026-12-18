@@ -1,7 +1,10 @@
 using Microsoft.Extensions.Options;
-using Pumpalica.Api.Common;
-using Pumpalica.Api.Common.Abstractions;
-using Pumpalica.Api.Common.Identity;
+using Pumpalica.Api.Application;
+using Pumpalica.Api.Application.Email;
+using Pumpalica.Api.Application.Identity;
+using Pumpalica.Api.Application.Persistence;
+using Pumpalica.Api.Application.Security;
+using Pumpalica.Api.Application.Validation;
 using Pumpalica.Api.Domain.Common;
 using Pumpalica.Api.Domain.Entities;
 using Pumpalica.Api.Domain.Enums;
@@ -134,7 +137,7 @@ internal sealed class AuthService(
         var user = await repository.GetUserByIdAsync(currentUser.Id, cancellationToken);
         if (user is null)
         {
-            return CommonErrors.UserNotFound;
+            return UserErrors.UserNotFound;
         }
 
         if (user.EmailConfirmed)

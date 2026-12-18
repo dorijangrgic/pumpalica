@@ -1,5 +1,5 @@
 using FluentValidation;
-using Pumpalica.Api.Common.Validation;
+using Pumpalica.Api.Application.Validation;
 using Pumpalica.Api.Features.Groups.Shared;
 
 namespace Pumpalica.Api.Features.Groups.Update;

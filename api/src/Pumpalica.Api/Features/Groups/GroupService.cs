@@ -1,7 +1,10 @@
 using Microsoft.Extensions.Options;
-using Pumpalica.Api.Common;
-using Pumpalica.Api.Common.Abstractions;
-using Pumpalica.Api.Common.Identity;
+using Pumpalica.Api.Application.Identity;
+using Pumpalica.Api.Application.Memberships;
+using Pumpalica.Api.Application.Notifications;
+using Pumpalica.Api.Application.Persistence;
+using Pumpalica.Api.Application.Storage;
+using Pumpalica.Api.Application.Validation;
 using Pumpalica.Api.Domain.Common;
 using Pumpalica.Api.Domain.Entities;
 using Pumpalica.Api.Domain.Enums;
@@ -210,7 +213,7 @@ internal sealed class GroupService(
 
         if (otherMembers.Count > 0)
         {
-            await notifications.PublishAsync(otherMembers, Notifications.GroupDeleted(groupId, group.Name, deletedBy), cancellationToken);
+            await notifications.PublishAsync(otherMembers, NotificationTexts.GroupDeleted(groupId, group.Name, deletedBy), cancellationToken);
         }
 
         return Result.Success();
@@ -245,7 +248,7 @@ internal sealed class GroupService(
         }
 
         var addedBy = group.Members.Single(m => m.UserId == addedById).Username;
-        await notifications.PublishAsync(added.Select(u => u.Id).ToList(), Notifications.AddedToGroup(group.Id, group.Name, addedBy), cancellationToken);
+        await notifications.PublishAsync(added.Select(u => u.Id).ToList(), NotificationTexts.AddedToGroup(group.Id, group.Name, addedBy), cancellationToken);
     }
 
     /// <summary>
@@ -269,10 +272,10 @@ internal sealed class GroupService(
     {
         if (group is null)
         {
-            return CommonErrors.GroupNotFound;
+            return MembershipErrors.GroupNotFound;
         }
 
-        return group.Members.Any(m => m.UserId == userId && m.IsActive) ? group : CommonErrors.NotGroupMember;
+        return group.Members.Any(m => m.UserId == userId && m.IsActive) ? group : MembershipErrors.NotGroupMember;
     }
 
     /// <summary>The group, if it exists and the user is one of its admins.</summary>

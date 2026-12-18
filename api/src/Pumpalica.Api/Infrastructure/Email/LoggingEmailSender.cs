@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Logging;
-using Pumpalica.Api.Common.Abstractions;
+using Pumpalica.Api.Application.Email;
 
 namespace Pumpalica.Api.Infrastructure.Email;
 

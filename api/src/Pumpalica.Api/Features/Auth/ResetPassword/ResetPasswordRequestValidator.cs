@@ -1,5 +1,5 @@
 using FluentValidation;
-using Pumpalica.Api.Common.Validation;
+using Pumpalica.Api.Application.Validation;
 
 namespace Pumpalica.Api.Features.Auth.ResetPassword;
 

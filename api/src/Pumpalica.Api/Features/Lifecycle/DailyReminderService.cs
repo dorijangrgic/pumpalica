@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Options;
-using Pumpalica.Api.Common;
-using Pumpalica.Api.Common.Abstractions;
+using Pumpalica.Api.Application.Notifications;
+using Pumpalica.Api.Application.Persistence;
 using Pumpalica.Api.Domain.Common;
 using Pumpalica.Api.Domain.Entities;
 using Pumpalica.Api.Domain.Enums;
@@ -84,12 +84,12 @@ internal sealed class DailyReminderService(
         // Marks are saved first, so a failed delivery never turns into a repeated push.
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        var unit = Notifications.UnitLabel(challenge.Unit);
+        var unit = NotificationTexts.UnitLabel(challenge.Unit);
         var morningMessage = challenge.DayIndex == 0
-            ? Notifications.WeekStarted(week.GroupId, week.Id, challenge.Title, challenge.Target, unit)
-            : Notifications.DailyReminder(week.GroupId, challenge.DayIndex + 1, challenge.Title, challenge.Target, unit);
+            ? NotificationTexts.WeekStarted(week.GroupId, week.Id, challenge.Title, challenge.Target, unit)
+            : NotificationTexts.DailyReminder(week.GroupId, challenge.DayIndex + 1, challenge.Title, challenge.Target, unit);
         await notifications.PublishAsync(morning, morningMessage, cancellationToken);
-        await notifications.PublishAsync(evening, Notifications.EveningReminder(week.GroupId, challenge.Title), cancellationToken);
+        await notifications.PublishAsync(evening, NotificationTexts.EveningReminder(week.GroupId, challenge.Title), cancellationToken);
     }
 
     private static DateTime Max(DateTime a, DateTime b) => a > b ? a : b;

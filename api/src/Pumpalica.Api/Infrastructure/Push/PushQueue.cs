@@ -1,5 +1,5 @@
+using Pumpalica.Api.Application.Notifications;
 using System.Threading.Channels;
-using Pumpalica.Api.Common.Abstractions;
 
 namespace Pumpalica.Api.Infrastructure.Push;
 

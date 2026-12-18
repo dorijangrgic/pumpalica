@@ -1,5 +1,5 @@
 using FluentValidation;
-using Pumpalica.Api.Common;
+using Pumpalica.Api.Application.Memberships;
 using Pumpalica.Api.Features.Auth;
 using Pumpalica.Api.Features.Groups;
 using Pumpalica.Api.Features.Invitations;

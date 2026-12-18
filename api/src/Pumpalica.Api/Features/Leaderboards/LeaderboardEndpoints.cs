@@ -1,5 +1,5 @@
-using Pumpalica.Api.Common;
 using Pumpalica.Api.Domain.Enums;
+using Pumpalica.Api.Http;
 
 namespace Pumpalica.Api.Features.Leaderboards;
 

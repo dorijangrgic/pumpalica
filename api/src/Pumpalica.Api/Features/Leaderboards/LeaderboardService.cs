@@ -1,5 +1,5 @@
-using Pumpalica.Api.Common;
-using Pumpalica.Api.Common.Identity;
+using Pumpalica.Api.Application.Identity;
+using Pumpalica.Api.Application.Memberships;
 using Pumpalica.Api.Domain.Common;
 using Pumpalica.Api.Domain.Entities;
 using Pumpalica.Api.Domain.Enums;
@@ -20,12 +20,12 @@ internal sealed class LeaderboardService(
         var group = await repository.GetGroupReadOnlyAsync(groupId, cancellationToken);
         if (group is null)
         {
-            return CommonErrors.GroupNotFound;
+            return MembershipErrors.GroupNotFound;
         }
 
         if (await memberships.GetActiveReadOnlyAsync(groupId, currentUser.Id, cancellationToken) is null)
         {
-            return CommonErrors.NotGroupMember;
+            return MembershipErrors.NotGroupMember;
         }
 
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
